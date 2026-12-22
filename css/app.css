@@ -91,6 +91,15 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 .stage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
 .stage__lyrics-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: 14px; }
 
+/* 移动端主页当前歌词行（桌面端隐藏，移动端在样式表中开启） */
+.stage__lyric-line {
+  display: none;
+  margin-top: 6px; max-width: 80vw;
+  font-size: 14px; color: var(--text-sub);
+  text-align: center; line-height: 1.5;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
 /* 右侧栏 */
 .rail {
   width: var(--rail-w); flex: none;

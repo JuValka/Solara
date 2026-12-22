@@ -39,6 +39,7 @@ const dom = {
 
   desktopLyricsScroll: $("desktopLyricsScroll"),
   desktopLyricsEmpty: $("desktopLyricsEmpty"),
+  mobileLyricLine: $("mobileLyricLine"),
 
   rail: $("rail"),
   railList: $("railList"),
@@ -146,6 +147,7 @@ async function updateNowPlaying(song) {
     setCover(dom.coverImg, dom.coverPlaceholder, "");
     setCover(dom.barCover, null, "");
     setCover(dom.fullCover, null, "");
+    dom.mobileLyricLine.textContent = "";
     return;
   }
 
@@ -184,6 +186,9 @@ async function loadLyrics(song) {
   renderLyrics(state.lyrics, dom.mobileLyricsScroll);
   const empty = !state.lyrics.length;
   dom.desktopLyricsEmpty.style.display = empty ? "flex" : "none";
+  let initIdx = -1;
+  state.lyrics.forEach((l, i) => { if (l.time <= 0) initIdx = i; });
+  updateMobileLyricLine(initIdx);
 }
 
 /* ============ 渲染：队列 / 收藏 ============ */
@@ -385,16 +390,16 @@ async function runRadar() {
   const picked = [];
   for (const pl of RADAR_PLAYLISTS) {
     try {
-      const tracks = await api.getPlaylistTracks(pl.id, 20);
+      const tracks = await api.getPlaylistTracks(pl.id, 50);
       tracks.forEach((t) => {
         const k = songKey(t);
         if (!existing.has(k) && !picked.some((p) => songKey(p) === k)) picked.push(t);
       });
     } catch (_) { /* 单榜单失败忽略，不影响其余 */ }
   }
-  // 随机注入 8 首
+  // 随机注入 50 首
   picked.sort(() => Math.random() - 0.5);
-  const inject = picked.slice(0, 8);
+  const inject = picked.slice(0, 50);
   state.playlist.push(...inject);
   persist();
   renderActiveList();
@@ -568,9 +573,24 @@ function syncProgress() {
   dom.mobileDurationTime.textContent = formatTime(dur);
 
   // 歌词同步
+  let activeIdx = -1;
   if (state.lyrics.length) {
-    syncLyrics(state.lyrics, dom.desktopLyricsScroll, cur);
+    activeIdx = syncLyrics(state.lyrics, dom.desktopLyricsScroll, cur);
     syncLyrics(state.lyrics, dom.mobileLyricsScroll, cur);
+  }
+  updateMobileLyricLine(activeIdx);
+}
+
+/* 移动端主页当前歌词行（无歌词时显示占位） */
+function updateMobileLyricLine(idx) {
+  const line = dom.mobileLyricLine;
+  if (!line) return;
+  if (idx < 0 || !state.lyrics.length) {
+    line.textContent = state.currentSong ? "暂无歌词" : "";
+    line.classList.add("is-empty");
+  } else {
+    line.textContent = state.lyrics[idx].text;
+    line.classList.remove("is-empty");
   }
 }
 
