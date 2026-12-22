@@ -5,7 +5,8 @@ data/
 # Cloudflare Wrangler local state
 .wrangler/
 
-# Node.js dependencies (standalone server)
+# Node.js dependencies
+node_modules/
 server/node_modules/
 
 # Local backups and temporary scripts

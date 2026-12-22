@@ -119,7 +119,7 @@
 - 默认（未绑定任何数据库）：全部状态落在浏览器 `localStorage`，无任何云端依赖。
 - 后端按绑定自动探测，二选一即可：
   - **Cloudflare D1**：绑定名 `DB`，内置 prepared statement，无需额外依赖。
-  - **Hyperdrive（Postgres 连接池）**：绑定名 `HYPERDRIVE`（或环境变量 `DATABASE_URL` 提供连接串），通过 `postgres.js` 访问；`functions/package.json` 已声明该依赖。
+  - **Hyperdrive（Postgres 连接池）**：绑定名 `HYPERDRIVE`（或环境变量 `DATABASE_URL` 提供连接串），通过 `postgres.js` 访问；依赖在根目录 `package.json` 声明，Pages 构建时自动安装。
 - 绑定后 `functions/api/storage.ts` 自动建表并把收藏（`favorites`）读写到云端；未绑定 / 接口异常 / 写入失败时前端静默回退本地存储，不影响使用。
 - 仅同步收藏；播放队列、当前曲目、播放偏好等仍以本地为准。
 - 表结构（首次访问自动创建，D1 与 Postgres 同构）：
@@ -151,6 +151,7 @@ node proxy-server.js
 ### Cloudflare Pages
 
 - 静态资源发布到站点根目录；`functions/proxy.ts` 接管 `/proxy`，`functions/api/storage.ts` 接管可选云端收藏持久化（D1 / Hyperdrive）。
+- 根目录 `package.json` 声明 `postgres.js`（仅 Hyperdrive 适配器使用，Pages 构建时自动安装）；D1 与本地存储路径不依赖该包。
 - 可选在站点环境变量中配置 `API_BASE_URL`；可选绑定 D1（`DB`）或 Hyperdrive（`HYPERDRIVE`），不绑定也能正常使用。
 - **不需要绑定数据库 / KV**：未绑定时状态全部落在浏览器本地存储。
 
@@ -180,8 +181,9 @@ solara-h5/
 │   ├── lyrics.js           # LRC 解析、高亮同步、点击 seek
 │   ├── ui.js               # 列表 / 封面等纯渲染辅助
 │   └── app.js              # 装配、事件绑定、视图切换
+├── package.json            # 根目录依赖（postgres.js，供 Hyperdrive 适配器使用）
 ├── server/proxy-server.js  # 零依赖静态服务 + API 代理（白名单）
-├── functions/package.json   # Functions 依赖（postgres.js，供 Hyperdrive 使用）
+├── server/package.json     # 本地 standalone 服务清单（无运行依赖）
 ├── functions/proxy.ts      # Cloudflare Pages Function 音乐 API 代理（同逻辑）
 └── functions/api/storage.ts # 可选云端收藏持久化（D1 / Hyperdrive 双适配器）
 ```
