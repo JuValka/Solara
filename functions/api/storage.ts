@@ -19,7 +19,9 @@
  *   DELETE /api/storage  { keys: [key] } 删除
  */
 
-import postgres from "postgres";
+// postgres.js 的 Cloudflare(workerd) 入口已随仓库内置到 functions/vendor，
+// Pages 自动部署无构建安装步骤，直接相对路径引用，避免裸模块解析失败。
+import postgres from "../vendor/postgres/cf/src/index.js";
 
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",

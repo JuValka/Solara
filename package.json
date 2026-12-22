@@ -1,9 +1,0 @@
-{
-  "name": "solara-h5",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Solara H5 双端自适应音乐播放器（Cloudflare Pages 静态资源 + Functions）",
-  "dependencies": {
-    "postgres": "^3.4.5"
-  }
-}

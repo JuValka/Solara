@@ -119,7 +119,7 @@
 - 默认（未绑定任何数据库）：全部状态落在浏览器 `localStorage`，无任何云端依赖。
 - 后端按绑定自动探测，二选一即可：
   - **Cloudflare D1**：绑定名 `DB`，内置 prepared statement，无需额外依赖。
-  - **Hyperdrive（Postgres 连接池）**：绑定名 `HYPERDRIVE`（或环境变量 `DATABASE_URL` 提供连接串），通过 `postgres.js` 访问；依赖在根目录 `package.json` 声明，Pages 构建时自动安装。
+  - **Hyperdrive（Postgres 连接池）**：绑定名 `HYPERDRIVE`（或环境变量 `DATABASE_URL` 提供连接串），通过 `postgres.js` 访问。驱动的 Cloudflare 入口已随仓库内置到 `functions/vendor/postgres/`，Pages 自动部署无额外构建安装步骤即可打包。
 - 绑定后 `functions/api/storage.ts` 自动建表并把收藏（`favorites`）读写到云端；未绑定 / 接口异常 / 写入失败时前端静默回退本地存储，不影响使用。
 - 仅同步收藏；播放队列、当前曲目、播放偏好等仍以本地为准。
 - 表结构（首次访问自动创建，D1 与 Postgres 同构）：
@@ -151,7 +151,8 @@ node proxy-server.js
 ### Cloudflare Pages
 
 - 静态资源发布到站点根目录；`functions/proxy.ts` 接管 `/proxy`，`functions/api/storage.ts` 接管可选云端收藏持久化（D1 / Hyperdrive）。
-- 根目录 `package.json` 声明 `postgres.js`（仅 Hyperdrive 适配器使用，Pages 构建时自动安装）；D1 与本地存储路径不依赖该包。
+- Hyperdrive 所需的 `postgres.js` 已内置到 `functions/vendor/postgres/`，无需在 Pages 配置构建命令或安装依赖；D1 与本地存储路径不依赖该包。
+- 若绑定 Hyperdrive，建议在 Pages 项目兼容性标志中开启 `nodejs_compat`（postgres.js 个别 Node 内置模块兼容）；未绑定数据库时该驱动不会被加载。
 - 可选在站点环境变量中配置 `API_BASE_URL`；可选绑定 D1（`DB`）或 Hyperdrive（`HYPERDRIVE`），不绑定也能正常使用。
 - **不需要绑定数据库 / KV**：未绑定时状态全部落在浏览器本地存储。
 
@@ -181,11 +182,11 @@ solara-h5/
 │   ├── lyrics.js           # LRC 解析、高亮同步、点击 seek
 │   ├── ui.js               # 列表 / 封面等纯渲染辅助
 │   └── app.js              # 装配、事件绑定、视图切换
-├── package.json            # 根目录依赖（postgres.js，供 Hyperdrive 适配器使用）
 ├── server/proxy-server.js  # 零依赖静态服务 + API 代理（白名单）
 ├── server/package.json     # 本地 standalone 服务清单（无运行依赖）
 ├── functions/proxy.ts      # Cloudflare Pages Function 音乐 API 代理（同逻辑）
-└── functions/api/storage.ts # 可选云端收藏持久化（D1 / Hyperdrive 双适配器）
+├── functions/api/storage.ts # 可选云端收藏持久化（D1 / Hyperdrive 双适配器）
+└── functions/vendor/postgres/ # 内置 postgres.js Cloudflare 入口（Hyperdrive 使用）
 ```
 
 ## 本地存储键（`localStorage`，前缀 `solara.h5.`）
