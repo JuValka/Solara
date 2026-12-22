@@ -14,17 +14,97 @@
 - 📱 **双端自适应**：桌面三栏式舞台 + 右侧栏；移动端顶部栏 + 全屏歌词舞台 + 底部抽屉队列
 - 🔒 **锁屏控制**：遵循 MediaSession 标准，同步封面与曲目信息
 
-## 接口约定（仅处理已有接口）
+## 上游音乐接口
 
-前端只通过本地代理 `/proxy` 访问以下白名单接口，上游默认 `https://music-api.gdstudio.xyz/api.php`，可用环境变量 `API_BASE_URL` 覆盖。
+### 基本信息
 
-| types    | 用途       | 主要参数                                         | 返回结构                                   |
-| -------- | ---------- | ------------------------------------------------ | ------------------------------------------ |
-| `search` | 歌曲搜索   | `source` `name` `count` `pages`                  | `[{id,name,artist,album,pic_id,lyric_id,url_id,source}]` |
-| `playlist` | 官方榜单 | `id` `limit` `offset`                           | `{playlist:{tracks:[{id,name,ar,al}]}}`    |
-| `url`    | 音频直链   | `id` `source` `br`                               | `{url,br,size}`                           |
-| `lyric`  | 歌词       | `id` `source`                                    | `{lyric: LRC 文本}`                        |
-| `pic`    | 专辑封面   | `id` `source` `size`                             | `{url: 封面地址}`                          |
+- **提供方**：GD音乐台（`music.gdstudio.xyz`）免费公共音乐 API，感谢其提供曲库与直链服务。
+- **默认基址**：`https://music-api.gdstudio.xyz/api.php`，可用环境变量 `API_BASE_URL` 覆盖（自建接口可替换为自己的域名）。
+- **访问方式**：前端不直连上游，统一经本站代理 `/proxy`（`functions/proxy.ts` / `server/proxy-server.js`）转发；代理只放行下方白名单内的 `types`。
+- **请求方法**：`GET`；公共参数 `types` 标识接口类型。`s`（随机签名）、`nocache` 为前端 / 代理内部参数，不会向上游透传。
+- **上游协议**：Meting 风格接口，以 `types` 作为动作分发，各音源参数与返回结构如下。
+
+#### 音源枚举（`source`）
+
+| 值         | 说明       |
+| ---------- | ---------- |
+| `netease`  | 网易云音乐 |
+| `kuwo`     | 酷我音乐   |
+| `joox`     | JOOX 音乐  |
+| `bilibili` | 哔哩哔哩   |
+
+#### 音质码率（`br`）
+
+| 值    | 说明            |
+| ----- | --------------- |
+| `128` | 标准 128 kbps   |
+| `192` | 高品 192 kbps   |
+| `320` | 极高 320 kbps   |
+| `999` | 无损 FLAC       |
+
+#### 音乐雷达榜单 ID（网易云官方榜）
+
+| 榜单   | ID        |
+| ------ | --------- |
+| 热歌榜 | `3778678` |
+| 飙升榜 | `19723756` |
+| 新歌榜 | `3779629` |
+
+### 白名单接口（5 类）
+
+#### 1. `search` — 歌曲搜索
+
+- **入参**：`source`（音源）、`name`（关键词）、`count`（每页条数）、`pages`（页码）。
+- **返回**：歌曲数组；前端规范化后的字段为 `{ id, name, artist, album, pic_id, url_id, lyric_id, source, pic }`。不同音源原始字段名可能不同，`sanitizeSong` 会做别名归一（如 `songId / url_id / mid / bvid / rid` 映射到 `id`）。
+- **示例**：
+
+```
+/proxy?types=search&source=netease&name=褪色&count=20&pages=1
+```
+
+#### 2. `playlist` — 官方榜单（音乐雷达）
+
+- **入参**：`id`（榜单 ID）、`limit`（条数）、`offset`（偏移）。
+- **返回**：`{ playlist: { tracks: [ { id, name, ar: [{ name }], al: { name, pic_str, pic } } ] } }`，前端将 `ar` 拼接为艺术家名、`al` 解析为专辑与封面。
+- **示例**：
+
+```
+/proxy?types=playlist&id=3778678&limit=20&offset=0
+```
+
+#### 3. `url` — 音频直链
+
+- **入参**：`id`（歌曲 ID）、`source`（音源）、`br`（音质码率），可选 `nocache=true` 绕过内存缓存。
+- **返回**：`{ url, br, size }`，`url` 为可播放 / 下载的音频直链。
+- **示例**：
+
+```
+/proxy?types=url&id=<歌曲ID>&source=netease&br=320
+```
+
+#### 4. `lyric` — 歌词
+
+- **入参**：`id`（歌词 ID，优先 `lyric_id`，缺省回退歌曲 `id`）、`source`（音源）。
+- **返回**：`{ lyric: LRC 文本 }`，`lyric` 为标准 LRC 字符串，前端按时间轴解析逐行高亮。
+- **示例**：
+
+```
+/proxy?types=lyric&id=<歌词ID>&source=netease
+```
+
+#### 5. `pic` — 专辑封面
+
+- **入参**：`id`（封面 ID，`pic_id`）、`source`（音源）、`size`（尺寸，默认 300）。
+- **返回**：`{ url: 封面地址 }`；若歌曲本身已带 `pic` 完整 http 地址，则直接使用，不再请求本接口。
+- **示例**：
+
+```
+/proxy?types=pic&id=<封面ID>&source=netease&size=300
+```
+
+### 酷我音频流中继
+
+酷我直链存在防盗链，代理额外提供流式中继：`/proxy?target=<kuwo 音频直链>`，会自动补齐 `Referer: https://www.kuwo.cn/` 与浏览器 `User-Agent`，并透传 `Range` 请求支持断点续传。仅放行 `*.kuwo.cn` 主机，其余直链拒绝代理。
 
 ### 未知 / 无效接口处理规则
 
@@ -32,7 +112,7 @@
 - 未识别的静态 / 接口路径返回空态或 404 JSON，**不做任何重定向**。
 - 任何网络失败、接口异常、空结果都静默降级到占位 / 空列表，不影响页面其余功能。
 
-> 说明：上游为免费公共音乐接口，存在按 IP 的突发频率限制（偶发 429）。前端已对瞬时 429 做一次退避重试，失败时降级为空态 / 占位，稍后重试即可；本项目代码与本地存储均不依赖任何登录态或云端数据库。
+> 说明：上游为免费公共音乐接口，存在按 IP 的突发频率限制（偶发 429）。前端已对瞬时 429 做一次 1.2s 退避重试，失败时降级为空态 / 占位，稍后重试即可；本项目代码与本地存储均不依赖任何登录态或云端数据库。
 
 ## 本地运行
 
