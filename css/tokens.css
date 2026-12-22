@@ -1,0 +1,50 @@
+/* ===== 设计令牌 ===== */
+:root {
+  /* 色彩 */
+  --bg: #0e1115;
+  --bg-soft: #161b21;
+  --glass: rgba(255, 255, 255, 0.08);
+  --glass-strong: rgba(28, 33, 40, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --text: #f2f5f8;
+  --text-sub: rgba(235, 240, 245, 0.62);
+  --text-faint: rgba(235, 240, 245, 0.38);
+  --accent: #22b07d;
+  --accent-strong: #189a6b;
+  --danger: #e5534b;
+  --heart: #ff5a7a;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+
+  /* 圆角 */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-pill: 999px;
+
+  /* 间距 / 尺寸 */
+  --topbar-h: 60px;
+  --playerbar-h: 84px;
+  --gap: 20px;
+  --rail-w: 340px;
+
+  /* 字体 */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
+    "PingFang SC", "HarmonicOS Sans SC", "Microsoft YaHei", Roboto, sans-serif;
+
+  /* 动效 */
+  --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  --dur: 260ms;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #eef1f4;
+    --bg-soft: #ffffff;
+    --glass: rgba(255, 255, 255, 0.55);
+    --glass-strong: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(20, 30, 40, 0.1);
+    --text: #161b21;
+    --text-sub: rgba(20, 28, 36, 0.66);
+    --text-faint: rgba(20, 28, 36, 0.4);
+  }
+}
