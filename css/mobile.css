@@ -84,8 +84,8 @@
     text-align: center; color: var(--text-faint); font-size: 14px; pointer-events: none;
   }
   .fullstage__lyrics-empty[hidden] { display: none; }
-  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: var(--text-faint); text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word; max-width: 100%; }
-  .fullstage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
+  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: rgba(235, 240, 245, 0.42); text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word; max-width: 100%; transition: color var(--dur), opacity var(--dur), transform var(--dur); }
+  .fullstage__lyrics-scroll div.current { color: #ffffff; font-weight: 700; transform: scale(1.04); }
 
   /* 底部抽屉 */
   .sheet { position: fixed; inset: 0; z-index: 140; }

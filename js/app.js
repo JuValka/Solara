@@ -741,10 +741,13 @@ function bindEvents() {
   if (dom.coverWrap) dom.coverWrap.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
   if (dom.homeLyricScroll) dom.homeLyricScroll.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
 
-  // 全屏歌词：点击头部/收藏/歌词行以外的空白处返回非全屏
+  // 全屏歌词：左右各 20% 边带点击退出；中间歌词区点击保持 seek，头部按钮不退出
   dom.fullstage.addEventListener("click", (e) => {
-    if (e.target.closest(".fullstage__head") || e.target.closest("div[data-time]")) return;
-    closeFullstage();
+    if (e.target.closest(".fullstage__head")) return;
+    if (e.target.closest("div[data-time]")) return;
+    const rect = dom.fullstage.getBoundingClientRect();
+    const ratio = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    if (ratio < 0.2 || ratio > 0.8) closeFullstage();
   });
 
   // 歌词点击 seek（桌面 / 全屏）
