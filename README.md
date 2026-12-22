@@ -169,3 +169,11 @@ solara-h5/
 ## 本地存储键（`localStorage`，前缀 `solara.h5.`）
 
 `playlist` 队列、`favorites` 收藏、`currentSong`、`currentIndex`、`playMode`、`quality`、`volume`、`searchSource`、`lastSearch`（最近搜索快照）。
+
+## 📄 许可证
+
+本项目采用 **CC BY-NC-SA 4.0**（署名-非商业性使用-相同方式共享）协议：
+
+- 禁止任何商业化行为；
+- 任何衍生项目必须保留本项目地址，并以相同协议开源；
+- 使用、转载或二次开发时须署名原作者与来源。
