@@ -38,6 +38,7 @@
 .topbar__actions { display: flex; align-items: center; gap: 10px; min-width: 200px; justify-content: flex-end; }
 .topbar__actions .chip--source { height: 38px; }
 #mobileSearchBtn, #queueBtn { display: none; }
+.sheet { display: none; }
 
 /* 主体 */
 .main {
@@ -52,7 +53,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 22px; overflow-y: auto; padding: 10px 6px;
 }
-.stage__cover-wrap { position: relative; width: min(320px, 62vw); aspect-ratio: 1; }
+.stage__cover-wrap { position: relative; width: min(320px, 62vw); max-width: 100%; aspect-ratio: 1; }
 .stage__cover, .stage__cover-placeholder {
   width: 100%; height: 100%; border-radius: var(--r-lg); object-fit: cover;
   box-shadow: var(--shadow);
@@ -97,7 +98,7 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 
 /* 右侧栏 */
 .rail {
-  width: var(--rail-w); flex: none;
+  width: clamp(280px, 24vw, 340px); flex: none;
   display: flex; flex-direction: column; min-height: 0;
   background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--r-lg);
   backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
@@ -198,7 +199,7 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 
 /* 搜索页（桌面右栏，与队列/收藏栏互斥显示） */
 .searchpage {
-  width: var(--rail-w); flex: none;
+  width: clamp(280px, 24vw, 340px); flex: none;
   display: flex; flex-direction: column; min-height: 0;
   background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--r-lg);
   backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);

@@ -573,8 +573,26 @@ function syncMediaSession() {
 }
 
 /* ============ 视图切换 ============ */
-function openSheet() { dom.sheet.hidden = false; }
-function closeSheet() { dom.sheet.hidden = true; }
+function openSheet() {
+  dom.sheet.hidden = false;
+  void dom.sheet.offsetHeight; // 强制重排，确保面板先以 translateY(100%) 落位
+  // 下一帧再加 open 类，触发面板从底部上滑与遮罩淡入过渡
+  requestAnimationFrame(() => dom.sheet.classList.add("open"));
+}
+function closeSheet() {
+  dom.sheet.classList.remove("open");
+  const panel = dom.sheet.querySelector(".sheet__panel");
+  let done = false;
+  const finish = () => { if (done) return; done = true; dom.sheet.hidden = true; };
+  if (panel) panel.addEventListener("transitionend", finish, { once: true });
+  setTimeout(finish, 320); // 兜底，避免过渡未触发时抽屉不收起
+}
+// 移动端：底部抽屉；桌面端：切换右侧队列/收藏栏
+function toggleQueuePanel() {
+  if (window.innerWidth < 1024) { openSheet(); return; }
+  const shown = getComputedStyle(dom.rail).display !== "none";
+  dom.rail.style.display = shown ? "none" : "flex";
+}
 function openFullstage() { dom.fullstage.hidden = false; }
 function closeFullstage() { dom.fullstage.hidden = true; }
 
@@ -679,7 +697,7 @@ function bindEvents() {
 
   // 列表抽屉
   if (dom.queueBtn) dom.queueBtn.onclick = openSheet;
-  dom.listBtn.onclick = openSheet;
+  dom.listBtn.onclick = toggleQueuePanel;
   dom.sheet.querySelector(".sheet__mask").onclick = closeSheet;
   document.querySelectorAll(".sheet__tab").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
   document.querySelectorAll(".rail__tab").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));

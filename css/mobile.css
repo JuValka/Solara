@@ -90,7 +90,10 @@
   /* 底部抽屉 */
   .sheet { position: fixed; inset: 0; z-index: 140; }
   .sheet[hidden] { display: none; }
-  .sheet__mask { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .sheet__mask {
+    position: absolute; inset: 0; background: rgba(0,0,0,.45);
+    opacity: 0; transition: opacity var(--dur) var(--ease);
+  }
   .sheet__panel {
     position: absolute; left: 0; right: 0; bottom: 0;
     height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0;
@@ -98,7 +101,10 @@
     backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
     padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px);
     display: flex; flex-direction: column;
+    transform: translateY(100%); transition: transform var(--dur) var(--ease);
   }
+  .sheet.open .sheet__mask { opacity: 1; }
+  .sheet.open .sheet__panel { transform: translateY(0); }
   .sheet__grip {
     width: 40px; height: 4px; border-radius: 2px; background: var(--text-faint);
     margin: 4px auto 12px; cursor: grab; touch-action: none;
