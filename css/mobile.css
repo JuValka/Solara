@@ -88,8 +88,9 @@
   .fullstage__lyrics-scroll div.current { color: #ffffff; font-weight: 700; transform: scale(1.04); }
 
   /* 底部抽屉 */
-  .sheet { position: fixed; inset: 0; z-index: 140; }
+  .sheet { position: fixed; inset: 0; z-index: 140; display: block; }
   .sheet[hidden] { display: none; }
+  .sheet.open { display: block; }
   .sheet__mask {
     position: absolute; inset: 0; background: rgba(0,0,0,.45);
     opacity: 0; transition: opacity var(--dur) var(--ease);

@@ -38,7 +38,10 @@
 .topbar__actions { display: flex; align-items: center; gap: 10px; min-width: 200px; justify-content: flex-end; }
 .topbar__actions .chip--source { height: 38px; }
 #mobileSearchBtn, #queueBtn { display: none; }
-.sheet { display: none; }
+/* 桌面端不使用底部抽屉；移动端样式在 mobile.css 中控制显示 */
+@media (min-width: 1024px) {
+  .sheet { display: none; }
+}
 
 /* 主体 */
 .main {
