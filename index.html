@@ -90,7 +90,7 @@
             </button>
             <span id="sourceChip" class="chip chip--static"></span>
           </div>
-          <p id="mobileLyricLine" class="stage__lyric-line" aria-live="polite"></p>
+          <div class="stage__home-lyrics" id="homeLyricScroll" role="button" aria-label="查看完整歌词" aria-live="polite"></div>
         </div>
 
         <!-- 桌面歌词区 -->
@@ -184,27 +184,8 @@
         </button>
       </header>
 
-      <div class="fullstage__cover" id="fullCoverWrap">
-        <img id="fullCover" class="fullstage__cover-img" alt="专辑封面" draggable="false" style="display:none" />
-      </div>
-
       <div class="fullstage__lyrics">
         <div class="fullstage__lyrics-scroll" id="mobileLyricsScroll"></div>
-      </div>
-
-      <div class="fullstage__bottom">
-        <div class="playerbar__progress">
-          <span id="mobileCurrentTime" class="playerbar__time">00:00</span>
-          <input id="mobileProgressBar" class="slider" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度" />
-          <span id="mobileDurationTime" class="playerbar__time">00:00</span>
-        </div>
-        <div class="playerbar__row">
-          <button id="mobileRepeatBtn" class="ctrlbtn" type="button" title="播放模式"></button>
-          <button id="mobilePrevBtn" class="ctrlbtn" type="button" title="上一首"></button>
-          <button id="mobilePlayBtn" class="ctrlbtn ctrlbtn--play" type="button" title="播放/暂停"></button>
-          <button id="mobileNextBtn" class="ctrlbtn" type="button" title="下一首"></button>
-          <button id="mobileQualityBtn" class="chip" type="button"><span id="mobileQualityLabel">极高音质</span></button>
-        </div>
       </div>
     </div>
 
@@ -213,9 +194,12 @@
       <div class="sheet__mask" data-close="sheet"></div>
       <div class="sheet__panel">
         <div class="sheet__grip"></div>
-        <div class="sheet__tabs">
-          <button class="sheet__tab active" data-tab="queue" type="button">队列</button>
-          <button class="sheet__tab" data-tab="favorite" type="button">收藏</button>
+        <div class="sheet__head">
+          <div class="sheet__tabs">
+            <button class="sheet__tab active" data-tab="queue" type="button">队列</button>
+            <button class="sheet__tab" data-tab="favorite" type="button">收藏</button>
+          </div>
+          <button id="sheetClearBtn" class="toolbtn toolbtn--danger" type="button">清空</button>
         </div>
         <div class="sheet__list" id="sheetList"></div>
       </div>

@@ -8,6 +8,7 @@ import * as api from "./api.js";
 import { trackNode, emptyNode, formatTime, setCover, esc } from "./ui.js";
 import { parseLyricText, renderLyrics, syncLyrics, bindLyricSeek } from "./lyrics.js";
 import { songKey } from "./store.js";
+import * as cloud from "./cloud.js";
 import {
   SOURCE_OPTIONS, QUALITY_OPTIONS, RADAR_PLAYLISTS,
   sourceLabel, qualityLabel, normalizeQuality, normalizeSource,
@@ -39,7 +40,7 @@ const dom = {
 
   desktopLyricsScroll: $("desktopLyricsScroll"),
   desktopLyricsEmpty: $("desktopLyricsEmpty"),
-  mobileLyricLine: $("mobileLyricLine"),
+  homeLyricScroll: $("homeLyricScroll"),
 
   rail: $("rail"),
   railList: $("railList"),
@@ -73,20 +74,11 @@ const dom = {
   fullTitle: $("fullTitle"),
   fullArtist: $("fullArtist"),
   fullFavBtn: $("fullFavBtn"),
-  fullCover: $("fullCover"),
   mobileLyricsScroll: $("mobileLyricsScroll"),
-  mobileCurrentTime: $("mobileCurrentTime"),
-  mobileDurationTime: $("mobileDurationTime"),
-  mobileProgressBar: $("mobileProgressBar"),
-  mobileRepeatBtn: $("mobileRepeatBtn"),
-  mobilePrevBtn: $("mobilePrevBtn"),
-  mobilePlayBtn: $("mobilePlayBtn"),
-  mobileNextBtn: $("mobileNextBtn"),
-  mobileQualityBtn: $("mobileQualityBtn"),
-  mobileQualityLabel: $("mobileQualityLabel"),
 
   sheet: $("sheet"),
   sheetList: $("sheetList"),
+  sheetClearBtn: $("sheetClearBtn"),
 
   popover: $("popover"),
   popoverMenu: $("popoverMenu"),
@@ -146,8 +138,7 @@ async function updateNowPlaying(song) {
     dom.barArtist.textContent = "—";
     setCover(dom.coverImg, dom.coverPlaceholder, "");
     setCover(dom.barCover, null, "");
-    setCover(dom.fullCover, null, "");
-    dom.mobileLyricLine.textContent = "";
+    if (dom.homeLyricScroll) dom.homeLyricScroll.innerHTML = "";
     return;
   }
 
@@ -160,7 +151,6 @@ async function updateNowPlaying(song) {
 
   dom.sourceChip.textContent = sourceLabel(song.source);
   dom.qualityLabel.textContent = qualityLabel(state.quality);
-  dom.mobileQualityLabel.textContent = qualityLabel(state.quality);
 
   const fav = isFavorite(song);
   dom.favHeart.classList.toggle("active", fav);
@@ -171,7 +161,6 @@ async function updateNowPlaying(song) {
   if (state.currentSong && songKey(state.currentSong) === songKey(song)) {
     setCover(dom.coverImg, dom.coverPlaceholder, cover);
     setCover(dom.barCover, null, cover);
-    setCover(dom.fullCover, null, cover);
   }
 
   // 歌词
@@ -184,11 +173,16 @@ async function loadLyrics(song) {
   state.currentLyricIdx = -1;
   renderLyrics(state.lyrics, dom.desktopLyricsScroll);
   renderLyrics(state.lyrics, dom.mobileLyricsScroll);
+  renderLyrics(state.lyrics, dom.homeLyricScroll);
   const empty = !state.lyrics.length;
   dom.desktopLyricsEmpty.style.display = empty ? "flex" : "none";
+  if (dom.homeLyricScroll) {
+    dom.homeLyricScroll.classList.toggle("is-empty", empty);
+    dom.homeLyricScroll.textContent = empty ? "暂无歌词" : "";
+  }
   let initIdx = -1;
   state.lyrics.forEach((l, i) => { if (l.time <= 0) initIdx = i; });
-  updateMobileLyricLine(initIdx);
+  if (dom.homeLyricScroll && state.lyrics.length) syncLyrics(state.lyrics, dom.homeLyricScroll, state.lyrics[initIdx] ? state.lyrics[initIdx].time : 0);
 }
 
 /* ============ 渲染：队列 / 收藏 ============ */
@@ -468,14 +462,12 @@ function cycleMode() {
 function updateModeUI() {
   const active = state.playMode !== "list";
   dom.repeatBtn.classList.toggle("active", active);
-  dom.mobileRepeatBtn.classList.toggle("active", active);
   const icon = state.playMode === "single"
     ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/><text x="12" y="15.5" font-size="9" font-weight="900" text-anchor="middle" fill="currentColor" stroke="none">1</text></svg>`
     : state.playMode === "random"
       ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.6-8.6c.8-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.4c1.3 0 2.5.6 3.3 1.7l1.8 2.3"/><path d="m14.9 14.7 1.8 2.3c.8 1.1 2 1.7 3.3 1.7H22"/><path d="m18 22 4-4-4-4"/></svg>`
       : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`;
   dom.repeatBtn.innerHTML = icon;
-  dom.mobileRepeatBtn.innerHTML = icon;
 }
 
 function openPopover(anchor, options, onSelect) {
@@ -513,7 +505,6 @@ function openQualityMenu(anchor) {
     state.quality = normalizeQuality(v);
     persist();
     dom.qualityLabel.textContent = qualityLabel(v);
-    dom.mobileQualityLabel.textContent = qualityLabel(v);
     if (state.currentSong) await player.play(state.currentSong, { preserveProgress: true });
   });
 }
@@ -563,34 +554,16 @@ function syncProgress() {
   const dur = a.duration || 0;
   const cur = a.currentTime || 0;
   const pct = dur > 0 ? (cur / dur) * 1000 : 0;
-  [dom.progressBar, dom.mobileProgressBar].forEach((bar) => {
-    bar.value = pct;
-    bar.style.setProperty("--fill", `${(pct / 1000) * 100}%`);
-  });
+  dom.progressBar.value = pct;
+  dom.progressBar.style.setProperty("--fill", `${(pct / 1000) * 100}%`);
   dom.currentTime.textContent = formatTime(cur);
   dom.durationTime.textContent = formatTime(dur);
-  dom.mobileCurrentTime.textContent = formatTime(cur);
-  dom.mobileDurationTime.textContent = formatTime(dur);
 
-  // 歌词同步
-  let activeIdx = -1;
+  // 歌词同步（桌面 / 全屏 / 移动端主页预览）
   if (state.lyrics.length) {
-    activeIdx = syncLyrics(state.lyrics, dom.desktopLyricsScroll, cur);
+    syncLyrics(state.lyrics, dom.desktopLyricsScroll, cur);
     syncLyrics(state.lyrics, dom.mobileLyricsScroll, cur);
-  }
-  updateMobileLyricLine(activeIdx);
-}
-
-/* 移动端主页当前歌词行（无歌词时显示占位） */
-function updateMobileLyricLine(idx) {
-  const line = dom.mobileLyricLine;
-  if (!line) return;
-  if (idx < 0 || !state.lyrics.length) {
-    line.textContent = state.currentSong ? "暂无歌词" : "";
-    line.classList.add("is-empty");
-  } else {
-    line.textContent = state.lyrics[idx].text;
-    line.classList.remove("is-empty");
+    syncLyrics(state.lyrics, dom.homeLyricScroll, cur);
   }
 }
 
@@ -603,7 +576,6 @@ function syncPlayState() {
   document.body.classList.toggle("is-playing", playing);
   const html = playing ? ICON_PAUSE : ICON_PLAY;
   dom.playPauseBtn.innerHTML = html;
-  dom.mobilePlayBtn.innerHTML = html;
 }
 
 function syncVolume() {
@@ -642,28 +614,24 @@ function bindEvents() {
   dom.searchBackBtn.onclick = exitSearchView;
 
   // 列表抽屉
-  dom.queueBtn.onclick = openSheet;
+  if (dom.queueBtn) dom.queueBtn.onclick = openSheet;
   dom.listBtn.onclick = openSheet;
   dom.sheet.querySelector(".sheet__mask").onclick = closeSheet;
   document.querySelectorAll(".sheet__tab").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
   document.querySelectorAll(".rail__tab").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
 
-  // 工具栏
+  // 工具栏（桌面右栏 / 移动端抽屉）
   dom.importMenuBtn.onclick = importSearchToQueue;
   dom.exportBtn.onclick = exportList;
   dom.clearListBtn.onclick = clearActiveList;
+  if (dom.sheetClearBtn) dom.sheetClearBtn.onclick = clearActiveList;
 
   // 底部播放栏
   dom.playPauseBtn.onclick = () => player.toggle();
-  dom.mobilePlayBtn.onclick = () => player.toggle();
   dom.prevBtn.onclick = () => player.prev();
-  dom.mobilePrevBtn.onclick = () => player.prev();
   dom.nextBtn.onclick = () => player.next();
-  dom.mobileNextBtn.onclick = () => player.next();
   dom.repeatBtn.onclick = cycleMode;
-  dom.mobileRepeatBtn.onclick = cycleMode;
   dom.qualityChip.onclick = (e) => { e.stopPropagation(); openQualityMenu(dom.qualityChip); };
-  dom.mobileQualityBtn.onclick = (e) => { e.stopPropagation(); openQualityMenu(dom.mobileQualityBtn); };
   dom.favHeart.onclick = () => state.currentSong && toggleFav(state.currentSong);
   dom.fullFavBtn.onclick = () => state.currentSong && toggleFav(state.currentSong);
 
@@ -673,7 +641,6 @@ function bindEvents() {
     if (dur > 0) player.seek((bar.value / 1000) * dur);
   };
   dom.progressBar.addEventListener("input", () => seek(dom.progressBar));
-  dom.mobileProgressBar.addEventListener("input", () => seek(dom.mobileProgressBar));
 
   // 音量
   dom.volumeSlider.addEventListener("input", () => {
@@ -686,9 +653,16 @@ function bindEvents() {
   // 全屏歌词（移动端）
   dom.lyricsBadge.onclick = openFullstage;
   if (dom.coverWrap) dom.coverWrap.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
+  if (dom.homeLyricScroll) dom.homeLyricScroll.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
   dom.fullBackBtn.onclick = closeFullstage;
 
-  // 歌词点击 seek
+  // 全屏歌词：点击头部/歌词行以外的空白处返回非全屏
+  dom.fullstage.addEventListener("click", (e) => {
+    if (e.target.closest(".fullstage__head") || e.target.closest("div[data-time]")) return;
+    closeFullstage();
+  });
+
+  // 歌词点击 seek（桌面 / 全屏）
   bindLyricSeek(dom.desktopLyricsScroll, (t) => player.seek(t));
   bindLyricSeek(dom.mobileLyricsScroll, (t) => player.seek(t));
 
@@ -720,7 +694,6 @@ function bindEvents() {
 function init() {
   dom.sourceLabel.textContent = sourceLabel(state.searchSource);
   dom.qualityLabel.textContent = qualityLabel(state.quality);
-  dom.mobileQualityLabel.textContent = qualityLabel(state.quality);
   dom.volumeSlider.value = Math.round(state.volume * 100);
   player.setVolume(state.volume);
   updateModeUI();
@@ -733,6 +706,19 @@ function init() {
 
   // 恢复上次搜索结果到搜索页
   if (state.searchKeyword) renderSearchList();
+
+  // D1 绑定可用时，从云端拉取收藏并与本地合并去重；未绑定则静默回退本地
+  cloud.loadFavorites().then((favs) => {
+    if (!Array.isArray(favs)) return;
+    const merged = [...favs];
+    state.favorites.forEach((f) => {
+      if (!merged.some((m) => songKey(m) === songKey(f))) merged.push(f);
+    });
+    state.favorites = merged;
+    persist();
+    renderActiveList();
+    updateNowPlaying(state.currentSong);
+  });
 }
 
 init();

@@ -10,7 +10,7 @@
 - 📝 **动态歌词**：LRC 逐行高亮、自动居中、点击歌词跳转
 - 📡 **音乐雷达**：抓取网易云热歌榜 / 飙升榜 / 新歌榜，去重后随机注入 50 首到队列
 - 📥 **下载**：解析音频直链后唤起下载（MP3 / FLAC）
-- 💾 **本地持久化**：队列、收藏、当前曲目、播放模式、音质、音量、搜索记录全部保存在浏览器 `localStorage`，**不绑定 D1 / KV / 远程数据库即可使用**
+- 💾 **本地持久化**：队列、收藏、当前曲目、播放模式、音质、音量、搜索记录默认保存在浏览器 `localStorage`，**不绑定 D1 / KV / 远程数据库即可使用**；可选绑定 D1 后仅将收藏同步到云端
 - 📱 **双端自适应**：桌面三栏式舞台 + 右侧栏；移动端顶部栏 + 全屏歌词舞台 + 底部抽屉队列
 - 🔒 **锁屏控制**：遵循 MediaSession 标准，同步封面与曲目信息
 
@@ -114,6 +114,20 @@
 
 > 说明：上游为免费公共音乐接口，存在按 IP 的突发频率限制（偶发 429）。前端已对瞬时 429 做一次 1.2s 退避重试，失败时降级为空态 / 占位，稍后重试即可；本项目代码与本地存储均不依赖任何登录态或云端数据库。
 
+## 可选 D1 收藏同步
+
+- 默认（未绑定 D1）：全部状态落在浏览器 `localStorage`，无任何云端依赖。
+- 绑定 D1（Pages 绑定名 `DB`）后，`functions/api/storage.ts` 自动建表并把收藏（`favorites`）读写到云端；未绑定 / 接口异常 / 写入失败时前端静默回退本地存储，不影响使用。
+- 仅同步收藏；播放队列、当前曲目、播放偏好等仍以本地为准。
+- 表结构（首次访问自动创建）：
+
+```sql
+CREATE TABLE IF NOT EXISTS favorites_store (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS playback_store  (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+```
+
+- 接口：`GET /api/storage?status=1` 探测绑定；`GET /api/storage?keys=favorites` 读取；`POST /api/storage` 写入（`{ data: { favorites: "<JSON>" } }`）；`DELETE /api/storage` 删除。
+
 ## 本地运行
 
 无需安装依赖（Node ≥ 18）：
@@ -133,9 +147,9 @@ node proxy-server.js
 
 ### Cloudflare Pages
 
-- 静态资源发布到站点根目录；`functions/proxy.ts` 作为 Pages Function 自动接管 `/proxy`。
-- 可选在站点环境变量中配置 `API_BASE_URL`。
-- **不需要绑定 D1 / KV**：本版本状态全部落在浏览器本地存储。
+- 静态资源发布到站点根目录；`functions/proxy.ts` 接管 `/proxy`，`functions/api/storage.ts` 接管可选 D1 收藏持久化。
+- 可选在站点环境变量中配置 `API_BASE_URL`；可选绑定 D1（绑定名 `DB`），不绑定也能正常使用。
+- **不需要绑定 D1 / KV**：未绑定时状态全部落在浏览器本地存储。
 
 ### 自有服务器 / Docker
 
@@ -158,12 +172,14 @@ solara-h5/
 │   ├── api.js              # 远程 API 层（含内存缓存与降级）
 │   ├── store.js            # localStorage 封装、歌曲规范化与唯一键
 │   ├── state.js            # 全局状态与持久化
+│   ├── cloud.js            # 可选 D1 收藏同步（未绑定回退本地）
 │   ├── player.js           # 播放引擎、切歌、模式、下载
 │   ├── lyrics.js           # LRC 解析、高亮同步、点击 seek
 │   ├── ui.js               # 列表 / 封面等纯渲染辅助
 │   └── app.js              # 装配、事件绑定、视图切换
 ├── server/proxy-server.js  # 零依赖静态服务 + API 代理（白名单）
-└── functions/proxy.ts      # Cloudflare Pages Function 代理（同逻辑）
+├── functions/proxy.ts      # Cloudflare Pages Function 音乐 API 代理（同逻辑）
+└── functions/api/storage.ts # 可选 D1 收藏持久化 Function
 ```
 
 ## 本地存储键（`localStorage`，前缀 `solara.h5.`）

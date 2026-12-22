@@ -4,6 +4,7 @@
 
 import { store } from "./store.js";
 import { DEFAULT_STATE, normalizeQuality, normalizeSource } from "./config.js";
+import { scheduleSaveFavorites } from "./cloud.js";
 
 export const state = {
   // 队列 / 收藏
@@ -61,6 +62,7 @@ const PERSIST_KEYS = ["playlist", "favorites", "currentSong", "currentIndex", "p
 
 export function persist() {
   PERSIST_KEYS.forEach((k) => store.set(k, state[k]));
+  scheduleSaveFavorites(state.favorites);
   store.set("lastSearch", {
     keyword: state.searchKeyword,
     source: state.searchSource,

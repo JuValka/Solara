@@ -169,21 +169,29 @@ async function relayKuwo(req, res, targetRaw) {
   }
 }
 
+// 本地 standalone 不绑定 D1：存储接口一律返回不可用，前端回退 localStorage
+function handleStorage(req, res) {
+  if (req.method === "GET") return sendJson(res, 200, { d1Available: false, data: {} });
+  return sendJson(res, 200, { d1Available: false, data: {} });
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,HEAD,OPTIONS",
+      "Access-Control-Allow-Methods": "GET,HEAD,POST,DELETE,OPTIONS",
       "Access-Control-Allow-Headers": "*",
     });
     return res.end();
   }
 
+  const reqUrl = new URL(req.url, "http://x");
+
+  if (reqUrl.pathname === "/api/storage") return handleStorage(req, res);
+
   if (req.method !== "GET" && req.method !== "HEAD") {
     return sendJson(res, 405, { error: "method_not_allowed" });
   }
-
-  const reqUrl = new URL(req.url, "http://x");
 
   if (reqUrl.pathname === "/proxy") {
     const target = reqUrl.searchParams.get("target");

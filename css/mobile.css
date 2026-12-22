@@ -10,7 +10,8 @@
   .topbar__name { font-size: 17px; font-weight: 700; }
   .topbar__search { display: none; }
   .topbar__actions { min-width: 0; gap: 8px; }
-  #mobileSearchBtn, #queueBtn { display: inline-flex; }
+  #mobileSearchBtn { display: inline-flex; }
+  #queueBtn { display: none; }
   .topbar__actions .chip--source { width: 38px; padding: 0; justify-content: center; }
   .topbar__actions .chip--source span { display: none; }
   .iconbtn { width: 38px; height: 38px; }
@@ -31,13 +32,22 @@
   .stage__chips { margin-top: 2px; gap: 8px; }
   .chip { height: 30px; padding: 0 12px; font-size: 12.5px; }
   .stage__lyrics { display: none; }
-  .stage__lyric-line { display: block; }
-  .stage__lyric-line.is-empty { color: var(--text-faint); }
+
+  /* 移动端主页多行歌词预览（点击进入全屏歌词） */
+  .stage__home-lyrics {
+    display: block; max-width: 84vw; height: 60px; overflow: hidden;
+    text-align: center; line-height: 20px; color: var(--text-sub); cursor: pointer;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 28%, #000 72%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 28%, #000 72%, transparent);
+  }
+  .stage__home-lyrics div { padding: 0 4px; font-size: 13.5px; }
+  .stage__home-lyrics div.current { color: var(--text); font-weight: 600; }
+  .stage__home-lyrics.is-empty { color: var(--text-faint); }
 
   /* 播放栏 */
   .playerbar {
     bottom: 12px; width: calc(100% - 24px); height: 66px;
-    padding: 0 16px; gap: 14px; border-radius: 22px;
+    padding: 0 16px; gap: 14px; border-radius: 22px; z-index: 130;
   }
   .playerbar__track { width: auto; flex: 1; min-width: 0; gap: 11px; }
   .playerbar__cover { width: 44px; height: 44px; border-radius: 12px; }
@@ -54,7 +64,7 @@
   .fullstage {
     position: fixed; inset: 0; z-index: 120;
     display: flex; flex-direction: column;
-    padding: env(safe-area-inset-top) 18px env(safe-area-inset-bottom);
+    padding: env(safe-area-inset-top) 18px calc(env(safe-area-inset-bottom) + 78px);
     background: linear-gradient(180deg, rgba(20,26,32,.55), rgba(10,13,16,.85));
     backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
   }
@@ -63,15 +73,10 @@
   .fullstage__head-text { flex: 1; min-width: 0; }
   .fullstage__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fullstage__artist { font-size: 12.5px; color: var(--text-sub); }
-  .fullstage__cover { display: flex; justify-content: center; margin: 12px 0; }
-  .fullstage__cover-img { width: min(250px, 64vw); aspect-ratio: 1; border-radius: var(--r-lg); object-fit: cover; box-shadow: var(--shadow); }
   .fullstage__lyrics { flex: 1; min-height: 0; overflow: hidden; }
   .fullstage__lyrics-scroll { height: 100%; overflow-y: auto; text-align: center; scroll-behavior: smooth; padding: 0 10px; }
   .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: var(--text-faint); }
   .fullstage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
-  .fullstage__bottom { display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
-  .fullstage__bottom .playerbar__progress { display: flex; }
-  .fullstage__bottom .playerbar__row { justify-content: center; gap: 20px; }
 
   /* 底部抽屉 */
   .sheet { position: fixed; inset: 0; z-index: 110; }
@@ -86,9 +91,11 @@
     display: flex; flex-direction: column;
   }
   .sheet__grip { width: 40px; height: 4px; border-radius: 2px; background: var(--text-faint); margin: 4px auto 12px; }
-  .sheet__tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .sheet__head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .sheet__tabs { display: flex; gap: 6px; flex: 1; min-width: 0; }
   .sheet__tab { flex: 1; height: 38px; border-radius: var(--r-sm); color: var(--text-sub); }
   .sheet__tab.active { background: var(--glass-strong); color: var(--text); font-weight: 600; }
+  .sheet__head .toolbtn--danger { height: 38px; padding: 0 14px; font-size: 13px; border-radius: var(--r-sm); }
   .sheet__list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 }
 
