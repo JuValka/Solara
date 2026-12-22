@@ -90,7 +90,11 @@
     padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px);
     display: flex; flex-direction: column;
   }
-  .sheet__grip { width: 40px; height: 4px; border-radius: 2px; background: var(--text-faint); margin: 4px auto 12px; }
+  .sheet__grip {
+    width: 40px; height: 4px; border-radius: 2px; background: var(--text-faint);
+    margin: 4px auto 12px; cursor: grab; touch-action: none;
+  }
+  .sheet__grip:active { cursor: grabbing; }
   .sheet__head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .sheet__tabs { display: flex; gap: 6px; flex: 1; min-width: 0; }
   .sheet__tab { flex: 1; height: 38px; border-radius: var(--r-sm); color: var(--text-sub); }

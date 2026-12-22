@@ -118,6 +118,8 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 }
 .track-item:hover { background: var(--glass); }
 .track-item.active { background: var(--glass-strong); }
+.track-item.selected { background: var(--glass); }
+.track-item.selected .track-item__title { color: var(--accent); }
 .track-item__index { width: 20px; text-align: center; font-size: 13px; color: var(--text-faint); flex: none; }
 .track-item__cover { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--glass); flex: none; }
 .track-item__cover--ph { display: flex; align-items: center; justify-content: center; color: var(--text-faint); }

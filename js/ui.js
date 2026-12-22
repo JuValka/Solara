@@ -19,13 +19,16 @@ export function esc(str) {
     .replace(/"/g, "&quot;");
 }
 
-/** 构造一条歌曲条目节点 */
+/** 构造一条歌曲条目节点
+ * 交互：点头像/封面直接播放；点歌名/歌手仅选中；双击歌名/歌手播放。
+ */
 export function trackNode(song, index, ctx) {
   const node = document.createElement("div");
   node.className = "track-item";
   node.dataset.key = songKey(song) || "";
   node.dataset.index = String(index);
   if (ctx.active) node.classList.add("active");
+  if (ctx.selected) node.classList.add("selected");
 
   let coverEl;
   if (ctx.coverUrl) {
@@ -39,11 +42,16 @@ export function trackNode(song, index, ctx) {
     coverEl.className = "track-item__cover track-item__cover--ph";
     coverEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>`;
   }
+  coverEl.style.cursor = "pointer";
+  coverEl.addEventListener("click", (e) => { e.stopPropagation(); ctx.onPlay?.(song, index); });
 
   const info = document.createElement("div");
   info.className = "track-item__info";
   info.innerHTML = `<div class="track-item__title">${esc(song.name)}</div>
     <div class="track-item__artist">${esc(song.artist)}${song.album ? ` · ${esc(song.album)}` : ""}</div>`;
+  info.style.cursor = "pointer";
+  info.addEventListener("click", (e) => { e.stopPropagation(); ctx.onSelect?.(song, index); });
+  info.addEventListener("dblclick", (e) => { e.stopPropagation(); ctx.onPlay?.(song, index); });
 
   const actions = document.createElement("div");
   actions.className = "track-item__actions";
@@ -67,7 +75,6 @@ export function trackNode(song, index, ctx) {
   node.appendChild(coverEl);
   node.appendChild(info);
   node.appendChild(actions);
-  node.onclick = () => ctx.onPlay?.(song, index);
   return node;
 }
 

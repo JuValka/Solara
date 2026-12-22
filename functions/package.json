@@ -1,0 +1,9 @@
+{
+  "name": "solara-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Pages Functions：音乐 API 代理与可选数据库（D1 / Hyperdrive）持久化",
+  "dependencies": {
+    "postgres": "^3.4.5"
+  }
+}

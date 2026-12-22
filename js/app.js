@@ -70,7 +70,6 @@ const dom = {
   volumeSlider: $("volumeSlider"),
 
   fullstage: $("fullstage"),
-  fullBackBtn: $("fullBackBtn"),
   fullTitle: $("fullTitle"),
   fullArtist: $("fullArtist"),
   fullFavBtn: $("fullFavBtn"),
@@ -168,7 +167,10 @@ async function updateNowPlaying(song) {
 }
 
 async function loadLyrics(song) {
+  const myKey = songKey(song);
   const lyricText = await api.resolveLyric(song);
+  // 期间已切歌：丢弃过期结果，避免旧歌词覆盖当前曲目
+  if (state.currentSong && songKey(state.currentSong) !== myKey) return;
   state.lyrics = parseLyricText(lyricText);
   state.currentLyricIdx = -1;
   renderLyrics(state.lyrics, dom.desktopLyricsScroll);
@@ -187,6 +189,7 @@ async function loadLyrics(song) {
 
 /* ============ 渲染：队列 / 收藏 ============ */
 let _activeTab = "queue"; // queue | favorite
+let _selectedKey = null; // 单选选中（不播放）
 
 function activeSongs() {
   return _activeTab === "favorite" ? state.favorites : state.playlist;
@@ -205,8 +208,10 @@ function renderActiveList() {
     songs.forEach((song, i) => {
       const node = trackNode(song, i, {
         active: key === songKey(song),
+        selected: _selectedKey === songKey(song),
         isFavorite: isFavorite(song),
         onPlay: () => playFromList(song, i),
+        onSelect: () => selectTrack(song),
         onFav: () => toggleFav(song),
         onDownload: () => player.download(song, state.quality),
         onRemove: () => removeFromList(song),
@@ -259,8 +264,10 @@ function renderSearchList() {
   state.searchResults.forEach((song, i) => {
     container.appendChild(trackNode(song, i, {
       active: state.currentSong && songKey(state.currentSong) === songKey(song),
+      selected: _selectedKey === songKey(song),
       isFavorite: isFavorite(song),
       onPlay: () => playFromSearch(song, i),
+      onSelect: () => selectTrack(song),
       onFav: () => toggleFav(song),
       onDownload: () => player.download(song, state.quality),
       onRemove: () => {},
@@ -301,6 +308,14 @@ function playFromSearch(song, index) {
   renderActiveList();
   setSearchView(false);
   player.play(song);
+}
+
+/* 单选选中（不播放）：仅高亮当前条目 */
+function selectTrack(song) {
+  _selectedKey = songKey(song);
+  document.querySelectorAll(".track-item").forEach((n) => {
+    n.classList.toggle("selected", n.dataset.key === _selectedKey);
+  });
 }
 
 /* ============ 收藏 / 移除 ============ */
@@ -620,6 +635,28 @@ function bindEvents() {
   document.querySelectorAll(".sheet__tab").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
   document.querySelectorAll(".rail__tab").forEach((b) => b.onclick = () => switchTab(b.dataset.tab));
 
+  // 抽屉面板高度拖拽（移动端）
+  const grip = dom.sheet.querySelector(".sheet__grip");
+  const panel = dom.sheet.querySelector(".sheet__panel");
+  if (grip && panel) {
+    let drag = null;
+    grip.addEventListener("pointerdown", (e) => {
+      grip.setPointerCapture(e.pointerId);
+      drag = { startY: e.clientY, startH: panel.getBoundingClientRect().height };
+      grip.style.cursor = "grabbing";
+    });
+    grip.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const h = drag.startH - (e.clientY - drag.startY);
+      const minH = window.innerHeight * 0.35;
+      const maxH = window.innerHeight * 0.92;
+      panel.style.height = `${Math.max(minH, Math.min(maxH, h))}px`;
+    });
+    const endDrag = () => { drag = null; grip.style.cursor = "grab"; };
+    grip.addEventListener("pointerup", endDrag);
+    grip.addEventListener("pointercancel", endDrag);
+  }
+
   // 工具栏（桌面右栏 / 移动端抽屉）
   dom.importMenuBtn.onclick = importSearchToQueue;
   dom.exportBtn.onclick = exportList;
@@ -654,9 +691,8 @@ function bindEvents() {
   dom.lyricsBadge.onclick = openFullstage;
   if (dom.coverWrap) dom.coverWrap.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
   if (dom.homeLyricScroll) dom.homeLyricScroll.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
-  dom.fullBackBtn.onclick = closeFullstage;
 
-  // 全屏歌词：点击头部/歌词行以外的空白处返回非全屏
+  // 全屏歌词：点击头部/收藏/歌词行以外的空白处返回非全屏
   dom.fullstage.addEventListener("click", (e) => {
     if (e.target.closest(".fullstage__head") || e.target.closest("div[data-time]")) return;
     closeFullstage();

@@ -29,9 +29,10 @@ async function request(type, params, fallback) {
     url.searchParams.set(k, String(v));
   });
 
-  // 瞬时限流（429/1015）、5xx 或网络抖动时退避重试一次
+  // 瞬时限流（429/1015）、5xx 或网络抖动时退避重试（最多 3 次）
   const RETRYABLE = new Set([429, 1015, 500, 502, 503, 504]);
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const BACKOFF = [1000, 1800];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
       const text = await resp.text();
@@ -42,10 +43,10 @@ async function request(type, params, fallback) {
       // 上游限流/网关错误（含 body 内 1015）才重试；其余 5xx 直接降级
       const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
       if (!limited && resp.status >= 500) break;
-      if (attempt === 0) await sleep(1200);
+      if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
     } catch (err) {
       console.warn(`[API] ${type} 请求失败，按默认空态处理:`, err.message);
-      if (attempt === 0) await sleep(1200);
+      if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
     }
   }
   console.warn(`[API] ${type} 最终未获取到数据，按默认空态处理`);
@@ -99,19 +100,33 @@ export async function resolveSongUrl(song, quality = "320", nocache = false) {
 /* ---------- 歌词 ---------- */
 const lyricCache = new Map();
 
+function extractLyric(data) {
+  if (!data) return "";
+  const raw =
+    typeof data.lyric === "string" ? data.lyric :
+    data.lrc && typeof data.lrc.lyric === "string" ? data.lrc.lyric :
+    typeof data.lyricContent === "string" ? data.lyricContent :
+    typeof data.content === "string" ? data.content : "";
+  if (Array.isArray(raw)) return raw.join("\n");
+  return typeof raw === "string" ? raw : "";
+}
+
 export async function resolveLyric(song) {
-  const cacheKey = `${song.source || "netease"}_${song.lyric_id || song.id}`;
+  const primaryId = song.lyric_id || song.id;
+  const cacheKey = `${song.source || "netease"}_${primaryId}`;
   if (lyricCache.has(cacheKey)) return lyricCache.get(cacheKey);
 
-  const data = await request("lyric", { id: song.lyric_id || song.id, source: song.source || "netease" }, null);
-  const lyric =
-    (data && (
-      typeof data.lyric === "string" ? data.lyric :
-      data.lrc && typeof data.lrc.lyric === "string" ? data.lrc.lyric :
-      typeof data.lyricContent === "string" ? data.lyricContent :
-      typeof data.content === "string" ? data.content : ""
-    )) || "";
-  lyricCache.set(cacheKey, lyric);
+  let data = await request("lyric", { id: primaryId, source: song.source || "netease" }, null);
+  let lyric = extractLyric(data);
+
+  // lyric_id 与歌曲 id 不一致时，用歌曲 id 再兜底请求一次
+  if (!lyric && song.id && String(song.id) !== String(primaryId)) {
+    data = await request("lyric", { id: song.id, source: song.source || "netease" }, null);
+    lyric = extractLyric(data);
+  }
+
+  // 空 / 失败结果不缓存，便于稍后重播或重试时再次拉取
+  if (lyric) lyricCache.set(cacheKey, lyric);
   return lyric;
 }
 

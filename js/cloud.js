@@ -1,6 +1,6 @@
 /**
- * 可选 D1 收藏同步：
- * - 绑定 D1（Cloudflare Pages Function `/api/storage`）时，把收藏写入云端；
+ * 可选云端收藏同步（D1 / Hyperdrive Postgres，后端自动探测）：
+ * - 绑定数据库（Pages Function `/api/storage`）时，把收藏写入云端；
  * - 未绑定 / 接口不可用 / 写入失败时静默回退浏览器 localStorage，不影响使用。
  * - 仅同步收藏（favorites），队列与播放状态仍以本地为准。
  */
