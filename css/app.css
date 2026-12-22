@@ -83,10 +83,11 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 .heartbtn.active .heartbtn__outline { opacity: 0; }
 
 /* 桌面歌词 */
-.stage__lyrics { width: min(560px, 90%); height: 150px; position: relative; }
+.stage__lyrics { width: min(560px, 92%); height: clamp(130px, 22vh, 170px); position: relative; margin: 0 auto; }
 .stage__lyrics-scroll { height: 100%; overflow-y: auto; scroll-behavior: smooth; text-align: center; }
 .stage__lyrics-scroll div {
   padding: 7px 0; font-size: 15px; color: var(--text-faint); transition: color var(--dur), transform var(--dur);
+  text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word; max-width: 100%;
 }
 .stage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
 .stage__lyrics-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: 14px; }
@@ -206,6 +207,7 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 .searchpage[hidden] { display: none !important; }
 .searchpage__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .searchpage__title { font-size: 15px; font-weight: 600; }
+.searchpage__search { display: none; }
 .searchpage__list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .load-more-btn {
   margin: 10px auto; height: 38px; padding: 0 18px; border-radius: var(--r-pill);

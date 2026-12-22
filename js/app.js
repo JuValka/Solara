@@ -21,6 +21,8 @@ const dom = {
 
   searchInput: $("searchInput"),
   searchClearBtn: $("searchClearBtn"),
+  searchInputMobile: $("searchInputMobile"),
+  searchClearMobile: $("searchClearMobile"),
   sourceButton: $("sourceButton"),
   sourceLabel: $("sourceLabel"),
   radarButton: $("radarButton"),
@@ -184,7 +186,7 @@ async function loadLyrics(song) {
   if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = empty ? "block" : "none";
   if (dom.homeLyricScroll) {
     dom.homeLyricScroll.classList.toggle("is-empty", empty);
-    dom.homeLyricScroll.textContent = empty ? "暂无歌词" : "";
+    if (empty) dom.homeLyricScroll.textContent = "暂无歌词";
   }
   let initIdx = -1;
   state.lyrics.forEach((l, i) => { if (l.time <= 0) initIdx = i; });
@@ -212,7 +214,6 @@ function scheduleLyricRetry(song, myKey) {
     if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = "none";
     if (dom.homeLyricScroll) {
       dom.homeLyricScroll.classList.remove("is-empty");
-      dom.homeLyricScroll.textContent = "";
     }
   }, 2500);
 }
@@ -388,8 +389,12 @@ function removeFromList(song) {
 }
 
 /* ============ 搜索 ============ */
+function _activeSearchInput() {
+  return window.innerWidth < 1024 ? dom.searchInputMobile : dom.searchInput;
+}
+
 async function performSearch() {
-  const query = dom.searchInput.value.trim();
+  const query = _activeSearchInput().value.trim();
   if (!query) { toast("请输入搜索关键词", "error"); return; }
 
   state.searchKeyword = query;
@@ -581,10 +586,10 @@ function switchTab(tab) {
   renderActiveList();
 }
 
-// 桌面端：搜索结果栏与队列/收藏栏互斥；移动端为覆盖层
+// 桌面端：搜索结果栏与队列/收藏栏互斥；移动端为覆盖层，侧栏始终隐藏
 function setSearchView(on) {
   const isMobile = window.innerWidth < 1024;
-  dom.rail.style.display = on && !isMobile ? "none" : "flex";
+  dom.rail.style.display = isMobile ? "none" : (on ? "none" : "flex");
   dom.searchPage.hidden = !on;
   if (on) renderSearchList();
 }
@@ -633,28 +638,42 @@ function syncVolume() {
 
 /* ============ 事件绑定 ============ */
 function bindEvents() {
-  // 搜索
-  dom.searchInput.addEventListener("keydown", (e) => { if (e.key === "Enter") performSearch(); });
-  dom.searchInput.addEventListener("input", () => {
-    dom.searchClearBtn.style.display = dom.searchInput.value ? "flex" : "none";
+  // 搜索（桌面顶栏输入框 + 移动端搜索页输入框，共用同一套逻辑）
+  const searchInputs = [dom.searchInput, dom.searchInputMobile].filter(Boolean);
+  const syncClear = () => {
+    const active = _activeSearchInput();
+    const show = !!active.value;
+    dom.searchClearBtn.style.display = show ? "flex" : "none";
+    if (dom.searchClearMobile) dom.searchClearMobile.style.display = show ? "flex" : "none";
+  };
+  searchInputs.forEach((inp) => {
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") performSearch(); });
+    inp.addEventListener("input", () => {
+      // 双框保持一致，避免切换视口后串词
+      searchInputs.forEach((o) => { if (o !== inp) o.value = inp.value; });
+      syncClear();
+    });
   });
-  dom.searchClearBtn.onclick = () => {
-    dom.searchInput.value = "";
-    dom.searchClearBtn.style.display = "none";
+  const clearSearch = () => {
+    searchInputs.forEach((o) => { o.value = ""; });
+    syncClear();
     state.searchResults = [];
     state.searchKeyword = "";
     state.hasMore = false;
     persist();
     renderSearchList();
-    dom.searchInput.focus();
+    _activeSearchInput().focus();
   };
+  dom.searchClearBtn.onclick = clearSearch;
+  if (dom.searchClearMobile) dom.searchClearMobile.onclick = clearSearch;
+
   dom.sourceButton.onclick = (e) => { e.stopPropagation(); openSourceMenu(dom.sourceButton); };
   dom.radarButton.onclick = runRadar;
 
   // 移动端搜索页
   dom.mobileSearchBtn.onclick = () => {
     setSearchView(true);
-    setTimeout(() => dom.searchInput.focus(), 100);
+    setTimeout(() => dom.searchInputMobile && dom.searchInputMobile.focus(), 100);
   };
   dom.searchBackBtn.onclick = exitSearchView;
 

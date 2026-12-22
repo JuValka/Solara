@@ -20,8 +20,12 @@
   /* 主体 */
   .main { padding-bottom: calc(var(--playerbar-h) + 14px); }
   .rail { display: none; }
-  .searchpage { position: fixed; inset: 0; z-index: 60; background: var(--bg); padding: 14px; }
+  .searchpage { position: fixed; inset: 0; left: 0; right: 0; width: 100%; z-index: 60; background: var(--bg); padding: 14px; }
   .searchpage[hidden] { display: none; }
+  .searchpage__head { margin-bottom: 10px; }
+  .searchpage__title { display: none; }
+  .searchpage__search { display: block; }
+  .searchpage__search .searchbox { width: 100%; }
 
   /* 舞台 */
   .stage { gap: 16px; justify-content: flex-start; padding-top: 20px; }
@@ -35,12 +39,12 @@
 
   /* 移动端主页多行歌词预览（点击进入全屏歌词） */
   .stage__home-lyrics {
-    display: block; max-width: 84vw; height: 60px; overflow: hidden;
+    display: block; max-width: 84vw; height: 60px; overflow: hidden; margin: 0 auto;
     text-align: center; line-height: 20px; color: var(--text-sub); cursor: pointer;
     -webkit-mask-image: linear-gradient(180deg, transparent, #000 28%, #000 72%, transparent);
     mask-image: linear-gradient(180deg, transparent, #000 28%, #000 72%, transparent);
   }
-  .stage__home-lyrics div { padding: 0 4px; font-size: 13.5px; }
+  .stage__home-lyrics div { padding: 0 4px; font-size: 13.5px; text-align: center; white-space: normal; overflow-wrap: break-word; }
   .stage__home-lyrics div.current { color: var(--text); font-weight: 600; }
   .stage__home-lyrics.is-empty { color: var(--text-faint); }
 
@@ -80,7 +84,7 @@
     text-align: center; color: var(--text-faint); font-size: 14px; pointer-events: none;
   }
   .fullstage__lyrics-empty[hidden] { display: none; }
-  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: var(--text-faint); }
+  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: var(--text-faint); text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word; max-width: 100%; }
   .fullstage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
 
   /* 底部抽屉 */
