@@ -1,22 +1,88 @@
-/**
- * Solara Mobile UI - 主样式入口文件 (通过原生 @import 聚合模块化样式)
- * 基于 Apple Glassmorphism & WWDC Fluid Interfaces 准则全新重塑
- */
+/* ===== 移动端 / 平板（<1024px） ===== */
+@media (max-width: 1023.98px) {
+  :root { --playerbar-h: 72px; }
 
-/* 1. 基础规范、视口约束、极光背景与 Toolbar 顶栏 */
-@import url("mobile/base.css");
+  .app { padding: 0 14px; }
 
-/* 2. 主舞台大封面、动感歌词、歌曲元信息与动态音浪 */
-@import url("mobile/stage.css");
+  /* 顶部栏 */
+  .topbar { height: 54px; }
+  .topbar__brand { min-width: 0; flex: 1; }
+  .topbar__name { font-size: 17px; }
+  .topbar__search { display: none; }
+  .topbar__actions { min-width: 0; gap: 8px; }
+  #mobileSearchBtn, #queueBtn { display: inline-flex; }
+  .topbar__actions .chip--source { width: 38px; padding: 0; justify-content: center; }
+  .topbar__actions .chip--source span { display: none; }
 
-/* 3. 悬浮底栏控制台、进度条与等距正圆播放控件组 */
-@import url("mobile/controls.css");
+  /* 主体 */
+  .main { padding-bottom: calc(var(--playerbar-h) + 14px); }
+  .rail { display: none; }
+  .searchpage { position: fixed; inset: 0; z-index: 60; background: var(--bg); padding: 14px; }
+  .searchpage[hidden] { display: none; }
 
-/* 4. 纯净遮罩层、iOS 原生 Bottom Sheet 抽屉与高对比度列表 */
-@import url("mobile/sheet.css");
+  /* 舞台 */
+  .stage { gap: 18px; justify-content: flex-start; padding-top: 24px; }
+  .stage__cover-wrap { width: min(280px, 70vw); }
+  .stage__title { font-size: 21px; max-width: 80vw; }
+  .stage__lyrics { display: none; }
 
-/* 5. Spotlight 沉浸聚焦全屏搜索面板与搜索结果卡片 */
-@import url("mobile/search.css");
+  /* 播放栏 */
+  .playerbar {
+    bottom: 12px; width: calc(100% - 24px); height: var(--playerbar-h);
+    padding: 0 14px; gap: 12px; border-radius: var(--r-lg);
+  }
+  .playerbar__track { width: auto; flex: 1; min-width: 0; }
+  .playerbar__cover { width: 44px; height: 44px; }
+  .playerbar__controls { flex: 0 1 auto; }
+  .playerbar__row { gap: 14px; }
+  .playerbar__progress { display: none; }
+  .playerbar__volume { display: none; }
+  .ctrlbtn { width: 36px; height: 36px; }
+  .ctrlbtn--play { width: 46px; height: 46px; }
 
-/* 6. 系统通知微胶囊与设置弹窗适配 */
-@import url("mobile/modals.css");
+  /* 全屏歌词舞台 */
+  .fullstage {
+    position: fixed; inset: 0; z-index: 120;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 18px env(safe-area-inset-bottom);
+    background: linear-gradient(180deg, rgba(20,26,32,.55), rgba(10,13,16,.85));
+    backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+  }
+  .fullstage[hidden] { display: none; }
+  .fullstage__head { display: flex; align-items: center; gap: 12px; height: 52px; }
+  .fullstage__head-text { flex: 1; min-width: 0; }
+  .fullstage__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fullstage__artist { font-size: 12.5px; color: var(--text-sub); }
+  .fullstage__cover { display: flex; justify-content: center; margin: 12px 0; }
+  .fullstage__cover-img { width: min(250px, 64vw); aspect-ratio: 1; border-radius: var(--r-lg); object-fit: cover; box-shadow: var(--shadow); }
+  .fullstage__lyrics { flex: 1; min-height: 0; overflow: hidden; }
+  .fullstage__lyrics-scroll { height: 100%; overflow-y: auto; text-align: center; scroll-behavior: smooth; padding: 0 10px; }
+  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: var(--text-faint); }
+  .fullstage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
+  .fullstage__bottom { display: flex; flex-direction: column; gap: 14px; padding-top: 10px; }
+  .fullstage__bottom .playerbar__progress { display: flex; }
+  .fullstage__bottom .playerbar__row { justify-content: center; gap: 20px; }
+
+  /* 底部抽屉 */
+  .sheet { position: fixed; inset: 0; z-index: 110; }
+  .sheet[hidden] { display: none; }
+  .sheet__mask { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .sheet__panel {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 72vh; border-radius: var(--r-lg) var(--r-lg) 0 0;
+    background: var(--glass-strong); border-top: 1px solid var(--glass-border);
+    backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+    padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px);
+    display: flex; flex-direction: column;
+  }
+  .sheet__grip { width: 40px; height: 4px; border-radius: 2px; background: var(--text-faint); margin: 4px auto 12px; }
+  .sheet__tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .sheet__tab { flex: 1; height: 38px; border-radius: var(--r-sm); color: var(--text-sub); }
+  .sheet__tab.active { background: var(--glass-strong); color: var(--text); font-weight: 600; }
+  .sheet__list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+}
+
+/* 超小屏微调 */
+@media (max-width: 380px) {
+  .playerbar__track .playerbar__text { display: none; }
+}
