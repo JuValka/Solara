@@ -152,7 +152,7 @@ node proxy-server.js
 
 - 静态资源发布到站点根目录；`functions/proxy.ts` 接管 `/proxy`，`functions/api/storage.ts` 接管可选云端收藏持久化（D1 / Hyperdrive）。
 - Hyperdrive 所需的 `postgres.js` 已内置到 `functions/vendor/postgres/`，无需在 Pages 配置构建命令或安装依赖；D1 与本地存储路径不依赖该包。
-- 若绑定 Hyperdrive，建议在 Pages 项目兼容性标志中开启 `nodejs_compat`（postgres.js 个别 Node 内置模块兼容）；未绑定数据库时该驱动不会被加载。
+- 根目录 `wrangler.toml` 已声明 `compatibility_flags = ["nodejs_compat"]`，供 postgres.js 解析 Node 内置模块；未绑定数据库时该驱动不会被加载。
 - 可选在站点环境变量中配置 `API_BASE_URL`；可选绑定 D1（`DB`）或 Hyperdrive（`HYPERDRIVE`），不绑定也能正常使用。
 - **不需要绑定数据库 / KV**：未绑定时状态全部落在浏览器本地存储。
 
@@ -166,6 +166,7 @@ node proxy-server.js
 solara-h5/
 ├── index.html              # 主应用入口
 ├── manifest.json           # PWA 清单
+├── wrangler.toml           # Pages 配置（compatibility_date / nodejs_compat）
 ├── assets/favicon.svg
 ├── css/
 │   ├── tokens.css          # 设计令牌（色彩 / 圆角 / 间距 / 字体）
