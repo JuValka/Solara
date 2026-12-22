@@ -73,8 +73,13 @@
   .fullstage__head-text { flex: 1; min-width: 0; }
   .fullstage__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fullstage__artist { font-size: 12.5px; color: var(--text-sub); }
-  .fullstage__lyrics { flex: 1; min-height: 0; overflow: hidden; }
+  .fullstage__lyrics { flex: 1; min-height: 0; overflow: hidden; position: relative; }
   .fullstage__lyrics-scroll { height: 100%; overflow-y: auto; text-align: center; scroll-behavior: smooth; padding: 0 10px; }
+  .fullstage__lyrics-empty {
+    position: absolute; left: 16px; right: 16px; bottom: 22%;
+    text-align: center; color: var(--text-faint); font-size: 14px; pointer-events: none;
+  }
+  .fullstage__lyrics-empty[hidden] { display: none; }
   .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: var(--text-faint); }
   .fullstage__lyrics-scroll div.current { color: var(--text); font-weight: 600; transform: scale(1.04); }
 

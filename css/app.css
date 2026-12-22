@@ -121,9 +121,19 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 .track-item.selected { background: var(--glass); }
 .track-item.selected .track-item__title { color: var(--accent); }
 .track-item__index { width: 20px; text-align: center; font-size: 13px; color: var(--text-faint); flex: none; }
-.track-item__cover { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--glass); flex: none; }
+.track-item__cover-wrap { position: relative; width: 44px; height: 44px; flex: none; }
+.track-item__cover { width: 100%; height: 100%; border-radius: 10px; object-fit: cover; background: var(--glass); }
 .track-item__cover--ph { display: flex; align-items: center; justify-content: center; color: var(--text-faint); }
 .track-item__cover--ph svg { width: 20px; height: 20px; }
+.track-item__cover-play {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: rgba(0,0,0,.45); color: #fff;
+  opacity: 0; transition: opacity var(--dur) var(--ease);
+}
+.track-item__cover-play svg { width: 19px; height: 19px; }
+@media (hover: hover) and (min-width: 1024px) {
+  .track-item:hover .track-item__cover-play { opacity: 1; }
+}
 .track-item__info { flex: 1; min-width: 0; }
 .track-item__title { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track-item__artist { font-size: 12.5px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

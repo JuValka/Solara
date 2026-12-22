@@ -18,6 +18,21 @@ function assertType(type) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 全局并发限流：上游为共享接口，突发并发（批量封面等）会触发 429，
+// 这里把并发压到 2，请求在队列内排队放行，避免限流风暴波及歌词/音频直链。
+const CONCURRENCY = 2;
+let _active = 0;
+const _waitQueue = [];
+function _acquire() {
+  if (_active < CONCURRENCY) { _active += 1; return Promise.resolve(); }
+  return new Promise((resolve) => _waitQueue.push(resolve));
+}
+function _release() {
+  _active -= 1;
+  const next = _waitQueue.shift();
+  if (next) { _active += 1; next(); }
+}
+
 async function request(type, params, fallback) {
   if (!assertType(type)) return fallback;
 
@@ -29,28 +44,36 @@ async function request(type, params, fallback) {
     url.searchParams.set(k, String(v));
   });
 
-  // 瞬时限流（429/1015）、5xx 或网络抖动时退避重试（最多 3 次）
+  // 瞬时限流（429/1015）、5xx 或网络抖动时指数退避重试（最多 5 次）
   const RETRYABLE = new Set([429, 1015, 500, 502, 503, 504]);
-  const BACKOFF = [1000, 1800];
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
-      const text = await resp.text();
-      if (resp.ok) {
-        if (!text) return fallback;
-        return JSON.parse(text);
+  const BACKOFF = [800, 1600, 2600, 3600];
+
+  return withConcurrency(async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
+        const text = await resp.text();
+        if (resp.ok) {
+          if (!text) return fallback;
+          return JSON.parse(text);
+        }
+        // 仅限流/网关错误重试；其余 4xx 直接降级
+        const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
+        if (!limited) break;
+        if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
+      } catch (err) {
+        console.warn(`[API] ${type} 请求失败，按默认空态处理:`, err.message);
+        if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
       }
-      // 上游限流/网关错误（含 body 内 1015）才重试；其余 5xx 直接降级
-      const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
-      if (!limited && resp.status >= 500) break;
-      if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
-    } catch (err) {
-      console.warn(`[API] ${type} 请求失败，按默认空态处理:`, err.message);
-      if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
     }
-  }
-  console.warn(`[API] ${type} 最终未获取到数据，按默认空态处理`);
-  return fallback;
+    console.warn(`[API] ${type} 最终未获取到数据，按默认空态处理`);
+    return fallback;
+  });
+}
+
+async function withConcurrency(fn) {
+  await _acquire();
+  try { return await fn(); } finally { _release(); }
 }
 
 /* ---------- 搜索 ---------- */

@@ -74,6 +74,7 @@ const dom = {
   fullArtist: $("fullArtist"),
   fullFavBtn: $("fullFavBtn"),
   mobileLyricsScroll: $("mobileLyricsScroll"),
+  mobileLyricsEmpty: $("mobileLyricsEmpty"),
 
   sheet: $("sheet"),
   sheetList: $("sheetList"),
@@ -138,6 +139,8 @@ async function updateNowPlaying(song) {
     setCover(dom.coverImg, dom.coverPlaceholder, "");
     setCover(dom.barCover, null, "");
     if (dom.homeLyricScroll) dom.homeLyricScroll.innerHTML = "";
+    if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = "none";
+    if (_lyricRetryTimer) { clearTimeout(_lyricRetryTimer); _lyricRetryTimer = null; }
     return;
   }
 
@@ -178,6 +181,7 @@ async function loadLyrics(song) {
   renderLyrics(state.lyrics, dom.homeLyricScroll);
   const empty = !state.lyrics.length;
   dom.desktopLyricsEmpty.style.display = empty ? "flex" : "none";
+  if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = empty ? "block" : "none";
   if (dom.homeLyricScroll) {
     dom.homeLyricScroll.classList.toggle("is-empty", empty);
     dom.homeLyricScroll.textContent = empty ? "暂无歌词" : "";
@@ -185,6 +189,32 @@ async function loadLyrics(song) {
   let initIdx = -1;
   state.lyrics.forEach((l, i) => { if (l.time <= 0) initIdx = i; });
   if (dom.homeLyricScroll && state.lyrics.length) syncLyrics(state.lyrics, dom.homeLyricScroll, state.lyrics[initIdx] ? state.lyrics[initIdx].time : 0);
+
+  // 播放瞬间若被上游限流（429）导致歌词为空，延迟重试一次，切歌即取消
+  if (empty) scheduleLyricRetry(song, myKey);
+}
+
+let _lyricRetryTimer = null;
+function scheduleLyricRetry(song, myKey) {
+  if (_lyricRetryTimer) clearTimeout(_lyricRetryTimer);
+  _lyricRetryTimer = setTimeout(async () => {
+    if (state.currentSong && songKey(state.currentSong) !== myKey) return;
+    const text = await api.resolveLyric(song);
+    if (state.currentSong && songKey(state.currentSong) !== myKey) return;
+    const lines = parseLyricText(text);
+    if (!lines.length) return;
+    state.lyrics = lines;
+    state.currentLyricIdx = -1;
+    renderLyrics(state.lyrics, dom.desktopLyricsScroll);
+    renderLyrics(state.lyrics, dom.mobileLyricsScroll);
+    renderLyrics(state.lyrics, dom.homeLyricScroll);
+    dom.desktopLyricsEmpty.style.display = "none";
+    if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = "none";
+    if (dom.homeLyricScroll) {
+      dom.homeLyricScroll.classList.remove("is-empty");
+      dom.homeLyricScroll.textContent = "";
+    }
+  }, 2500);
 }
 
 /* ============ 渲染：队列 / 收藏 ============ */

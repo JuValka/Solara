@@ -20,7 +20,8 @@ export function esc(str) {
 }
 
 /** 构造一条歌曲条目节点
- * 交互：点头像/封面直接播放；点歌名/歌手仅选中；双击歌名/歌手播放。
+ * 交互：点歌名/歌手（信息区）直接播放；点条目空白处仅选中；封面点击播放，
+ * 桌面端鼠标悬浮封面时显示播放三角。
  */
 export function trackNode(song, index, ctx) {
   const node = document.createElement("div");
@@ -29,6 +30,10 @@ export function trackNode(song, index, ctx) {
   node.dataset.index = String(index);
   if (ctx.active) node.classList.add("active");
   if (ctx.selected) node.classList.add("selected");
+
+  // 封面 + 悬浮播放三角（桌面端展示）
+  const coverWrap = document.createElement("div");
+  coverWrap.className = "track-item__cover-wrap";
 
   let coverEl;
   if (ctx.coverUrl) {
@@ -42,16 +47,21 @@ export function trackNode(song, index, ctx) {
     coverEl.className = "track-item__cover track-item__cover--ph";
     coverEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></svg>`;
   }
-  coverEl.style.cursor = "pointer";
-  coverEl.addEventListener("click", (e) => { e.stopPropagation(); ctx.onPlay?.(song, index); });
+
+  const playBadge = document.createElement("span");
+  playBadge.className = "track-item__cover-play";
+  playBadge.setAttribute("aria-hidden", "true");
+  playBadge.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1.4 1.4 0 0 0 2.15 1.2l10-6.5a1.4 1.4 0 0 0 0-2.4l-10-6.5A1.4 1.4 0 0 0 8 5.5z"/></svg>`;
+
+  coverWrap.appendChild(coverEl);
+  coverWrap.appendChild(playBadge);
+  coverWrap.addEventListener("click", (e) => { e.stopPropagation(); ctx.onPlay?.(song, index); });
 
   const info = document.createElement("div");
   info.className = "track-item__info";
   info.innerHTML = `<div class="track-item__title">${esc(song.name)}</div>
     <div class="track-item__artist">${esc(song.artist)}${song.album ? ` · ${esc(song.album)}` : ""}</div>`;
-  info.style.cursor = "pointer";
-  info.addEventListener("click", (e) => { e.stopPropagation(); ctx.onSelect?.(song, index); });
-  info.addEventListener("dblclick", (e) => { e.stopPropagation(); ctx.onPlay?.(song, index); });
+  info.addEventListener("click", (e) => { e.stopPropagation(); ctx.onPlay?.(song, index); });
 
   const actions = document.createElement("div");
   actions.className = "track-item__actions";
@@ -72,7 +82,10 @@ export function trackNode(song, index, ctx) {
   actions.querySelector(".dl").onclick = (e) => { e.stopPropagation(); ctx.onDownload?.(song, index); };
   actions.querySelector(".rm").onclick = (e) => { e.stopPropagation(); ctx.onRemove?.(song, index); };
 
-  node.appendChild(coverEl);
+  // 条目空白处：仅选中
+  node.addEventListener("click", () => { ctx.onSelect?.(song, index); });
+
+  node.appendChild(coverWrap);
   node.appendChild(info);
   node.appendChild(actions);
   return node;

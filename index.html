@@ -140,14 +140,14 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
           </button>
           <button id="prevBtn" class="ctrlbtn" type="button" title="上一首" aria-label="上一首">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5.5v13a1.2 1.2 0 0 0 1.85 1L18 13.3a1.2 1.2 0 0 0 0-2L7.85 4.5A1.2 1.2 0 0 0 6 5.5ZM5 5h2v14H5z"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5.5v13a1.2 1.2 0 0 1-1.85 1L8 13.3a1.2 1.2 0 0 1 0-2l10.15-6.8A1.2 1.2 0 0 1 18 5.5ZM17 5h2v14h-2z"/></svg>
           </button>
           <button id="playPauseBtn" class="ctrlbtn ctrlbtn--play" type="button" title="播放/暂停" aria-label="播放/暂停">
             <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.5v13a1.5 1.5 0 0 0 2.3 1.28l10.5-6.5a1.5 1.5 0 0 0 0-2.56L9.3 4.22A1.5 1.5 0 0 0 7 5.5z"/></svg>
             <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M7 5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h1zm11 0a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h1z"/></svg>
           </button>
           <button id="nextBtn" class="ctrlbtn" type="button" title="下一首" aria-label="下一首">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5.5v13a1.2 1.2 0 0 1-1.85 1L8 13.3a1.2 1.2 0 0 1 0-2l10.15-6.8A1.2 1.2 0 0 1 18 5.5ZM17 5h2v14h-2z"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5.5v13a1.2 1.2 0 0 0 1.85 1L18 13.3a1.2 1.2 0 0 0 0-2L7.85 4.5A1.2 1.2 0 0 0 6 5.5ZM5 5h2v14H5z"/></svg>
           </button>
           <button id="listBtn" class="ctrlbtn" type="button" title="队列" aria-label="队列">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -183,6 +183,7 @@
 
       <div class="fullstage__lyrics">
         <div class="fullstage__lyrics-scroll" id="mobileLyricsScroll"></div>
+        <div class="fullstage__lyrics-empty" id="mobileLyricsEmpty">暂无歌词</div>
       </div>
     </div>
 
