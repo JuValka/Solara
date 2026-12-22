@@ -1,16 +1,13 @@
 {
-  "name": "solara-standalone",
+  "name": "solara-h5-server",
   "version": "1.0.0",
-  "description": "Solara 独立 Node.js 服务器（Docker 版，不依赖 Cloudflare/Wrangler）",
-  "main": "index.js",
+  "private": true,
+  "description": "Solara H5 静态服务与音乐 API 代理（零依赖）",
+  "main": "proxy-server.js",
   "scripts": {
-    "start": "node index.js"
-  },
-  "dependencies": {
-    "cookie-parser": "^1.4.6",
-    "express": "^4.19.2"
+    "start": "node proxy-server.js"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=18"
   }
 }

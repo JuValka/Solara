@@ -1,222 +1,75 @@
 /**
- * Solara 全局响应式状态机单例与自洽性检查
+ * 全局状态 + 本地持久化（localStorage，不依赖 D1/KV）
  */
 
-import {
-    normalizeQuality,
-    normalizeSource,
-    LAST_SEARCH_STATE_STORAGE_KEY,
-    SOURCE_OPTIONS,
-    EXPLORE_RADAR_GENRES,
-    DEFAULT_RADAR_GENRES
-} from "./constants.js";
-import {
-    safeGetLocalStorage,
-    safeSetLocalStorage,
-    safeRemoveLocalStorage,
-    parseJSON,
-    cloneSearchResults,
-    sanitizeStoredSearchState
-} from "./core/storage.js";
+import { store } from "./store.js";
+import { DEFAULT_STATE, normalizeQuality, normalizeSource } from "./config.js";
 
-// 1. 初始化读取本地缓存状态
-const savedPlaylistSongs = (() => {
-    const stored = safeGetLocalStorage("playlistSongs");
-    const playlist = parseJSON(stored, []);
-    return Array.isArray(playlist) ? playlist : [];
-})();
-
-const savedFavoriteSongs = (() => {
-    const stored = safeGetLocalStorage("favoriteSongs");
-    const favorites = parseJSON(stored, []);
-    return Array.isArray(favorites) ? favorites : [];
-})();
-
-const savedCurrentFavoriteIndex = (() => {
-    const stored = safeGetLocalStorage("currentFavoriteIndex");
-    const index = Number.parseInt(stored, 10);
-    return Number.isInteger(index) && index >= 0 ? index : 0;
-})();
-
-const savedFavoritePlayMode = (() => {
-    const stored = safeGetLocalStorage("favoritePlayMode");
-    const normalized = stored === "order" ? "list" : stored;
-    const modes = ["list", "single", "random"];
-    return modes.includes(normalized) ? normalized : "list";
-})();
-
-const savedFavoritePlaybackTime = (() => {
-    const stored = safeGetLocalStorage("favoritePlaybackTime");
-    const time = Number.parseFloat(stored);
-    return Number.isFinite(time) && time >= 0 ? time : 0;
-})();
-
-const savedCurrentList = (() => {
-    const stored = safeGetLocalStorage("currentList");
-    return stored === "favorite" ? "favorite" : "playlist";
-})();
-
-const savedCurrentTrackIndex = (() => {
-    const stored = safeGetLocalStorage("currentTrackIndex");
-    const index = Number.parseInt(stored, 10);
-    return Number.isInteger(index) ? index : -1;
-})();
-
-const savedPlayMode = (() => {
-    const stored = safeGetLocalStorage("playMode");
-    const modes = ["list", "single", "random"];
-    return modes.includes(stored) ? stored : "list";
-})();
-
-const savedPlaybackQuality = normalizeQuality(safeGetLocalStorage("playbackQuality"));
-
-const savedVolume = (() => {
-    const stored = safeGetLocalStorage("playerVolume");
-    const volume = Number.parseFloat(stored);
-    if (Number.isFinite(volume)) {
-        return Math.min(Math.max(volume, 0), 1);
-    }
-    return 0.8;
-})();
-
-const savedSearchSource = (() => {
-    const stored = safeGetLocalStorage("searchSource");
-    return normalizeSource(stored);
-})();
-
-const savedLastSearchState = (() => {
-    const stored = safeGetLocalStorage(LAST_SEARCH_STATE_STORAGE_KEY);
-    const parsed = parseJSON(stored, null);
-    return sanitizeStoredSearchState(parsed, savedSearchSource || SOURCE_OPTIONS[0].value);
-})();
-
-const savedPlaybackTime = (() => {
-    const stored = safeGetLocalStorage("currentPlaybackTime");
-    const time = Number.parseFloat(stored);
-    return Number.isFinite(time) && time >= 0 ? time : 0;
-})();
-
-const savedCurrentSong = (() => {
-    const stored = safeGetLocalStorage("currentSong");
-    return parseJSON(stored, null);
-})();
-
-const savedCurrentPlaylist = (() => {
-    const stored = safeGetLocalStorage("currentPlaylist");
-    const playlists = ["playlist", "online", "search", "favorites"];
-    return playlists.includes(stored) ? stored : "playlist";
-})();
-
-const savedRadarSettings = (() => {
-    const stored = safeGetLocalStorage("radarSettings");
-    const parsed = parseJSON(stored, null);
-    if (parsed && Array.isArray(parsed.genres)) {
-        const valid = parsed.genres.filter(g => EXPLORE_RADAR_GENRES.includes(g));
-        if (valid.length > 0) return { genres: valid };
-    }
-    return { genres: [...DEFAULT_RADAR_GENRES] };
-})();
-
-// 2. 构建状态单例
 export const state = {
-    radarSettings: savedRadarSettings,
-    onlineSongs: [],
-    searchResults: cloneSearchResults(savedLastSearchState?.results) || [],
-    renderedSearchCount: 0,
-    currentTrackIndex: savedCurrentTrackIndex,
-    currentAudioUrl: null,
-    lyricsData: [],
-    currentLyricLine: -1,
-    currentPlaylist: savedCurrentPlaylist, // 'online', 'search', or 'playlist'
-    searchPage: savedLastSearchState?.page || 1,
-    searchKeyword: savedLastSearchState?.keyword || "",
-    searchSource: savedLastSearchState ? savedLastSearchState.source : savedSearchSource,
-    hasMoreResults: typeof savedLastSearchState?.hasMore === "boolean" ? savedLastSearchState.hasMore : true,
-    currentSong: savedCurrentSong,
-    currentArtworkUrl: null,
-    debugMode: false,
-    isSearchMode: false,
-    playlistSongs: savedPlaylistSongs,
-    playMode: savedPlayMode,
-    playlistLastNonRandomMode: savedPlayMode === "random" ? "list" : savedPlayMode,
-    favoriteSongs: savedFavoriteSongs,
-    currentFavoriteIndex: savedCurrentFavoriteIndex,
-    currentList: savedCurrentList,
-    favoritePlayMode: savedFavoritePlayMode,
-    favoriteLastNonRandomMode: savedFavoritePlayMode === "random" ? "list" : savedFavoritePlayMode,
-    favoritePlaybackTime: savedFavoritePlaybackTime,
-    playbackQuality: savedPlaybackQuality,
-    volume: savedVolume,
-    previousVolume: savedVolume > 0 ? savedVolume : 0.8,
-    currentPlaybackTime: savedPlaybackTime,
-    lastSavedPlaybackTime: savedPlaybackTime,
-    favoriteLastSavedPlaybackTime: savedFavoritePlaybackTime,
-    pendingSeekTime: null,
-    isSeeking: false,
-    qualityMenuOpen: false,
-    sourceMenuOpen: false,
-    userScrolledLyrics: false,
-    lyricsScrollTimeout: null,
-    themeDefaultsCaptured: false,
-    dynamicPalette: null,
-    currentPaletteImage: null,
-    pendingPaletteData: null,
-    pendingPaletteImage: null,
-    pendingPaletteImmediate: false,
-    pendingPaletteReady: false,
-    audioReadyForPalette: true,
-    currentGradient: '',
-    isMobileInlineLyricsOpen: false,
-    selectedSearchResults: new Set(),
+  // 队列 / 收藏
+  playlist: store.get("playlist", []),
+  favorites: store.get("favorites", []),
+  currentList: "playlist", // playlist | favorite
+  currentIndex: -1,
+  currentSong: null,
+
+  // 播放偏好
+  playMode: store.get("playMode", DEFAULT_STATE.playMode),
+  quality: normalizeQuality(store.get("quality", DEFAULT_STATE.playbackQuality)),
+  volume: (() => {
+    const v = store.get("volume", DEFAULT_STATE.volume);
+    return Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : DEFAULT_STATE.volume;
+  })(),
+  searchSource: normalizeSource(store.get("searchSource", DEFAULT_STATE.searchSource)),
+
+  // 搜索
+  searchResults: [],
+  searchKeyword: "",
+  searchPage: 1,
+  hasMore: true,
+
+  // 歌词
+  lyrics: [],
+  currentLyricIdx: -1,
+
+  // 运行态
+  isPlaying: false,
+  currentAudioUrl: null,
+  pendingSeek: null,
 };
 
-/**
- * 状态自洽性检查：
- * 如果当前指向的播放列表为空，则清除当前歌曲状态，防止“幽灵播放”
- */
-export function validateStateConsistency(dom = null, callbacks = {}) {
-    const isPlaylistEmpty = () => {
-        if (state.currentPlaylist === 'playlist') return state.playlistSongs.length === 0;
-        if (state.currentPlaylist === 'favorites') return state.favoriteSongs.length === 0;
-        if (state.currentPlaylist === 'search') return state.searchResults.length === 0;
-        if (state.currentPlaylist === 'online') return state.onlineSongs.length === 0;
-        return false;
-    };
-
-    if (isPlaylistEmpty() && state.currentSong !== null) {
-        if (typeof callbacks.debugLog === "function") callbacks.debugLog("检测到列表为空，清除幽灵播放歌曲");
-        state.currentSong = null;
-        state.currentTrackIndex = -1;
-        state.currentAudioUrl = null;
-        state.currentPlaybackTime = 0;
-        
-        safeRemoveLocalStorage("currentSong", { skipRemote: true });
-        safeSetLocalStorage("currentTrackIndex", "-1", { skipRemote: true });
-        
-        if (dom) {
-            if (dom.currentSongTitle) dom.currentSongTitle.textContent = "选择一首歌曲开始播放";
-            if (dom.currentSongArtist) dom.currentSongArtist.textContent = "未知艺术家";
-        }
-        if (typeof callbacks.showAlbumCoverPlaceholder === "function") callbacks.showAlbumCoverPlaceholder();
-        if (typeof callbacks.updateMobileToolbarTitle === "function") callbacks.updateMobileToolbarTitle();
-        if (typeof callbacks.updatePlayPauseButton === "function") callbacks.updatePlayPauseButton();
-    }
+// 恢复上次搜索快照
+const lastSearch = store.get("lastSearch", null);
+if (lastSearch && Array.isArray(lastSearch.results) && lastSearch.results.length) {
+  state.searchResults = lastSearch.results;
+  state.searchKeyword = lastSearch.keyword || "";
+  state.searchSource = normalizeSource(lastSearch.source || state.searchSource);
+  state.searchPage = lastSearch.page || 1;
+  state.hasMore = Boolean(lastSearch.hasMore);
 }
 
-// 确保 currentList 状态正确
-if (state.currentList === "favorite" && state.favoriteSongs.length === 0) {
-    state.currentList = "playlist";
-}
-if (state.currentList === "favorite") {
-    state.currentPlaylist = "favorites";
-}
-
-// 修正收藏夹索引
-if (state.favoriteSongs.length === 0) {
-    state.currentFavoriteIndex = 0;
-} else if (state.currentFavoriteIndex >= state.favoriteSongs.length) {
-    state.currentFavoriteIndex = state.favoriteSongs.length - 1;
+// 恢复上次播放曲目
+const savedSong = store.get("currentSong", null);
+if (savedSong && Array.isArray(store.get("playlist", []))) {
+  state.currentSong = savedSong;
+  state.currentIndex = store.get("currentIndex", -1);
 }
 
-// 挂载到 window，保证与原有代码及调试的兼容性
-window.SolaraState = state;
+/* ---------- 持久化 ---------- */
+
+const PERSIST_KEYS = ["playlist", "favorites", "currentSong", "currentIndex", "playMode", "quality", "volume", "searchSource"];
+
+export function persist() {
+  PERSIST_KEYS.forEach((k) => store.set(k, state[k]));
+  store.set("lastSearch", {
+    keyword: state.searchKeyword,
+    source: state.searchSource,
+    page: state.searchPage,
+    hasMore: state.hasMore,
+    results: state.searchResults,
+  });
+}
+
+export function currentListSongs() {
+  return state.currentList === "favorite" ? state.favorites : state.playlist;
+}
