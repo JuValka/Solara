@@ -2,19 +2,23 @@
  * 歌词解析、高亮同步与点击seek
  */
 
-const TIME_RE = /\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/;
+// 匹配 [mm:ss]、[mm:ss.xx]、[mm:ss,xxx]、分钟最多三位；一行可含多个时间戳
+const TIME_RE = /\[(\d{1,3}):(\d{2})(?:[.,](\d{1,3}))?\]/g;
+const TAG_RE = /\[[a-z]+:[^\]]*\]/gi; // 元信息标签 [ti:] [ar:] [al:] [by:] [offset:] 等
 
 export function parseLyricText(text) {
   if (!text || typeof text !== "string") return [];
   const lines = [];
   text.split("\n").forEach((line) => {
-    const m = line.match(TIME_RE);
-    if (!m) return;
-    const min = parseInt(m[1], 10);
-    const sec = parseInt(m[2], 10);
-    const ms = parseInt(m[3].padEnd(3, "0"), 10);
+    const stamps = [...line.matchAll(TIME_RE)];
+    if (!stamps.length) return;
+    const first = stamps[0];
+    const min = parseInt(first[1], 10);
+    const sec = parseInt(first[2], 10);
+    const ms = first[3] ? parseInt(first[3].padEnd(3, "0"), 10) : 0;
     const time = min * 60 + sec + ms / 1000;
-    const content = m[4].trim();
+    // 去掉所有时间戳与元信息标签，保留歌词正文
+    const content = line.replace(TIME_RE, "").replace(TAG_RE, "").trim();
     if (content) lines.push({ time, text: content });
   });
   return lines.sort((a, b) => a.time - b.time);

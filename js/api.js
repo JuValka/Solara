@@ -29,16 +29,19 @@ async function request(type, params, fallback) {
     url.searchParams.set(k, String(v));
   });
 
-  // 瞬时限流（429）/ 网络抖动时退避重试一次
+  // 瞬时限流（429/1015）、5xx 或网络抖动时退避重试一次
+  const RETRYABLE = new Set([429, 1015, 500, 502, 503, 504]);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
+      const text = await resp.text();
       if (resp.ok) {
-        const text = await resp.text();
         if (!text) return fallback;
         return JSON.parse(text);
       }
-      if (resp.status !== 429 && resp.status >= 500) break;
+      // 上游限流/网关错误（含 body 内 1015）才重试；其余 5xx 直接降级
+      const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
+      if (!limited && resp.status >= 500) break;
       if (attempt === 0) await sleep(1200);
     } catch (err) {
       console.warn(`[API] ${type} 请求失败，按默认空态处理:`, err.message);
@@ -101,7 +104,13 @@ export async function resolveLyric(song) {
   if (lyricCache.has(cacheKey)) return lyricCache.get(cacheKey);
 
   const data = await request("lyric", { id: song.lyric_id || song.id, source: song.source || "netease" }, null);
-  const lyric = data && typeof data.lyric === "string" ? data.lyric : "";
+  const lyric =
+    (data && (
+      typeof data.lyric === "string" ? data.lyric :
+      data.lrc && typeof data.lrc.lyric === "string" ? data.lrc.lyric :
+      typeof data.lyricContent === "string" ? data.lyricContent :
+      typeof data.content === "string" ? data.content : ""
+    )) || "";
   lyricCache.set(cacheKey, lyric);
   return lyric;
 }
