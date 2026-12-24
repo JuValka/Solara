@@ -7,10 +7,6 @@
 import { PROXY_BASE, API_ORIGIN, ALLOWED_TYPES } from "./config.js";
 import { sanitizeSong } from "./store.js";
 
-function signature() {
-  return Math.random().toString(36).slice(2, 15) + Math.random().toString(36).slice(2, 15);
-}
-
 /** 白名单校验：非已知接口类型直接返回默认值，不发起网络请求 */
 function assertType(type) {
   return ALLOWED_TYPES.includes(type);
@@ -38,45 +34,76 @@ async function request(type, params, fallback) {
 
   const url = new URL(PROXY_BASE, window.location.origin);
   url.searchParams.set("types", type);
-  url.searchParams.set("s", signature());
+  // 不再附加随机签名参数：代理端会忽略它，但随机参数会让同一条查询无法命中
+  // 浏览器/边缘缓存（同一首歌的歌词、封面被反复回源）。去掉后相同的查询可直接复用缓存。
   Object.entries(params || {}).forEach(([k, v]) => {
     if (v == null || v === "") return;
     url.searchParams.set(k, String(v));
   });
 
-  // 瞬时限流（429/CF 1015）、5xx 或网络抖动时指数退避重试
+  // 瞬时限流（429/CF 1015）、5xx 或网络抖动时指数退避重试。
+  // 只有音频直链是用户正在等待的关键数据（重试 4 次），其余（歌词/封面/歌单/搜索）
+  // 只试 2 次：限流时立刻放弃、交给上层延迟补偿，避免一个封面把并发槽占满 20 秒。
   const RETRYABLE = new Set([429, 1015, 500, 502, 503, 504]);
   const BACKOFF = [800, 2000, 5000, 12000, 20000];
+  const ATTEMPTS = { url: 4 };
+  const attempts = ATTEMPTS[type] || 2;
 
-  return withConcurrency(async () => {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await _waitCooldown();
-      try {
-        const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
-        const text = await resp.text();
-        const first = text.trim()[0] || "";
-        const isJson = first === "{" || first === "[";
-        if (resp.ok) {
-          // 代理未部署 / 被重定向（返回 HTML 登录页等）时不是 JSON：
-          // 立即放弃代理，交给直连兜底，避免在无意义的重试里长时间卡住
-          if (!isJson) break;
-          return JSON.parse(text);
-        }
-        // 4xx（含代理缺失的 404 / 405）不重试，直接降级
-        const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
-        if (!limited) break;
-        // 上游是 Cloudflare 限流：优先按 retry_after 全局冷却，避免并发请求继续撞墙
-        const ra = retryAfterOf(resp, text);
-        if (ra) _cooldownUntil = Math.max(_cooldownUntil, Date.now() + ra);
-        if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
-      } catch (err) {
-        console.warn(`[API] ${type} 请求失败，按默认空态处理:`, err.message);
-        if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    // 已知处于上游冷却窗口：非关键数据直接返回空态，交给调用方稍后再要
+    if (_cooldownUntil > Date.now() && type !== "url") return fallback;
+    if (attempt > 0) await sleep(BACKOFF[Math.min(attempt - 1, BACKOFF.length - 1)]);
+    await _waitCooldown();
+    try {
+      // 并发槽只在真正发fetch时占用，退避等待期间不占槽，避免队列被拖死
+      const resp = await withConcurrency(() => fetch(url.toString(), { headers: { Accept: "application/json" } }));
+      const text = await resp.text();
+      const first = text.trim()[0] || "";
+      const isJson = first === "{" || first === "[";
+      if (resp.ok) {
+        // 代理未部署 / 被重定向（返回 HTML 登录页等）时不是 JSON：
+        // 立即放弃代理，交给直连兜底，避免在无意义的重试里长时间卡住
+        if (!isJson) break;
+        return JSON.parse(text);
       }
+      // 4xx（含代理缺失的 404 / 405）不重试，直接降级
+      const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
+      if (!limited) break;
+      // 上游是 Cloudflare 限流：优先按 retry_after 全局冷却，避免并发请求继续撞墙
+      const ra = retryAfterOf(resp, text);
+      if (ra) _cooldownUntil = Math.max(_cooldownUntil, Date.now() + ra);
+      // 非关键数据不在限流上耗时间
+      if (type !== "url") break;
+    } catch (err) {
+      console.warn(`[API] ${type} 请求失败，按默认空态处理:`, err.message);
     }
-    console.warn(`[API] ${type} 未从代理取到数据，转直连兜底`);
-    return fallback;
-  });
+  }
+  console.warn(`[API] ${type} 未从代理取到数据，转直连兜底`);
+  return fallback;
+}
+
+/** 同一个 key 的并发请求只发一次（多个容器/多次渲染共用同一份结果） */
+const _inflight = new Map();
+function once(key, fn) {
+  const hit = _inflight.get(key);
+  if (hit) return hit;
+  const p = Promise.resolve().then(fn).finally(() => { _inflight.delete(key); });
+  _inflight.set(key, p);
+  return p;
+}
+
+/** 带 TTL 的简单缓存 */
+const _ttlCache = new Map();
+function ttlGet(key) {
+  const hit = _ttlCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > hit.ttl) { _ttlCache.delete(key); return null; }
+  return hit.value;
+}
+function ttlSet(key, value, ttl) {
+  // 缓存条目上限，防止长时间浏览堆积
+  if (_ttlCache.size > 200) _ttlCache.clear();
+  _ttlCache.set(key, { value, ts: Date.now(), ttl });
 }
 
 // 上游 Cloudflare 1015 会带 retry_after（秒），据此设置全局冷却窗口
@@ -107,6 +134,8 @@ async function withConcurrency(fn) {
  */
 async function requestDirect(type, params) {
   if (!assertType(type)) return null;
+  // 冷却期内只有音频直链值得等，其余直接返回空，避免无意义的跨域请求
+  if (_cooldownUntil > Date.now() && type !== "url") return null;
   try {
     await _waitCooldown();
     const url = new URL(API_ORIGIN);
@@ -130,39 +159,58 @@ async function requestDirect(type, params) {
 }
 
 /* ---------- 搜索 ---------- */
+const SEARCH_TTL = 5 * 60 * 1000;
 export async function searchSongs(keyword, source, count = 20, page = 1) {
   const params = { source, name: keyword, count, pages: page };
-  let data = await request("search", params, []);
-  if (!Array.isArray(data) || !data.length) {
-    const direct = await requestDirect("search", params);
-    if (Array.isArray(direct)) data = direct;
-  }
-  if (!Array.isArray(data)) return [];
-  return data.map(sanitizeSong).filter(Boolean);
+  const cacheKey = `search_${source}_${keyword}_${count}_${page}`;
+  const hit = ttlGet(cacheKey);
+  if (hit) return hit;
+
+  return once(cacheKey, async () => {
+    let data = await request("search", params, []);
+    if (!Array.isArray(data) || !data.length) {
+      const direct = await requestDirect("search", params);
+      if (Array.isArray(direct)) data = direct;
+    }
+    if (!Array.isArray(data)) return [];
+    const songs = data.map(sanitizeSong).filter(Boolean);
+    if (songs.length) ttlSet(cacheKey, songs, SEARCH_TTL);
+    return songs;
+  });
 }
 
 /* ---------- 官方榜单（音乐雷达） ---------- */
+const PLAYLIST_TTL = 10 * 60 * 1000;
 export async function getPlaylistTracks(playlistId, limit = 20) {
-  let data = await request("playlist", { id: playlistId, limit, offset: 0 }, null);
-  const hasTracks = data && data.playlist && Array.isArray(data.playlist.tracks) && data.playlist.tracks.length;
-  if (!hasTracks) {
-    const direct = await requestDirect("playlist", { id: playlistId, limit, offset: 0 });
-    if (direct && direct.playlist && Array.isArray(direct.playlist.tracks)) data = direct;
-  }
-  const tracks = data && data.playlist && Array.isArray(data.playlist.tracks) ? data.playlist.tracks : [];
-  return tracks.map((t) => {
-    const artist = Array.isArray(t.ar) ? t.ar.map((a) => a.name).join(" / ") : t.ar?.name || "未知艺术家";
-    return sanitizeSong({
-      id: t.id,
-      name: t.name,
-      artist,
-      album: t.al?.name || "",
-      source: "netease",
-      lyric_id: t.id,
-      pic_id: t.al?.pic_str || t.al?.pic || "",
-      pic: t.al?.picUrl || "",
-    });
-  }).filter(Boolean);
+  const cacheKey = `playlist_${playlistId}_${limit}`;
+  const hit = ttlGet(cacheKey);
+  if (hit) return hit;
+
+  return once(cacheKey, async () => {
+    let data = await request("playlist", { id: playlistId, limit, offset: 0 }, null);
+    const hasTracks = data && data.playlist && Array.isArray(data.playlist.tracks) && data.playlist.tracks.length;
+    if (!hasTracks) {
+      const direct = await requestDirect("playlist", { id: playlistId, limit, offset: 0 });
+      if (direct && direct.playlist && Array.isArray(direct.playlist.tracks)) data = direct;
+    }
+    const tracks = data && data.playlist && Array.isArray(data.playlist.tracks) ? data.playlist.tracks : [];
+    const songs = tracks.map((t) => {
+      const artist = Array.isArray(t.ar) ? t.ar.map((a) => a.name).join(" / ") : t.ar?.name || "未知艺术家";
+      return sanitizeSong({
+        id: t.id,
+        name: t.name,
+        artist,
+        album: t.al?.name || "",
+        source: "netease",
+        lyric_id: t.id,
+        pic_id: t.al?.pic_str || t.al?.pic || "",
+        pic: t.al?.picUrl || "",
+      });
+    }).filter(Boolean);
+    // 只有真拿到歌单才缓存，空结果下次还可以再试
+    if (songs.length) ttlSet(cacheKey, songs, PLAYLIST_TTL);
+    return songs;
+  });
 }
 
 /* ---------- 音频直链 ---------- */
@@ -177,19 +225,28 @@ export async function resolveSongUrl(song, quality = "320", nocache = false) {
   }
   const params = { id: song.id, source: song.source || "netease", br: quality };
   if (nocache) params.nocache = "true";
-  const data = await request("url", params, null);
-  let url = data && data.url ? data.url : null;
-  // 代理失败时直连上游兜底（netease 直链本身可被 <audio> 直接播放）
-  if (!url) {
-    const direct = await requestDirect("url", params);
-    url = direct && direct.url ? direct.url : null;
-  }
-  if (url) urlCache.set(cacheKey, { url, ts: Date.now() });
-  return url;
+
+  return once(`url_${cacheKey}_${nocache ? 1 : 0}`, async () => {
+    // 同一首歌的并发取链（切歌抖动、连点）合并成一次请求
+    const again = urlCache.get(cacheKey);
+    if (again && Date.now() - again.ts < URL_CACHE_TTL && again.url) return again.url;
+
+    const data = await request("url", params, null);
+    let url = data && data.url ? data.url : null;
+    // 代理失败时直连上游兜底（netease 直链本身可被 <audio> 直接播放）
+    if (!url) {
+      const direct = await requestDirect("url", params);
+      url = direct && direct.url ? direct.url : null;
+    }
+    if (url) urlCache.set(cacheKey, { url, ts: Date.now() });
+    return url;
+  });
 }
 
 /* ---------- 歌词 ---------- */
 const lyricCache = new Map();
+const LYRIC_FAIL_TTL = 8 * 1000;
+const _lyricFail = new Map();
 
 function extractLyric(data) {
   if (!data) return "";
@@ -206,34 +263,46 @@ export async function resolveLyric(song) {
   const primaryId = song.lyric_id || song.id;
   const cacheKey = `${song.source || "netease"}_${primaryId}`;
   if (lyricCache.has(cacheKey)) return lyricCache.get(cacheKey);
+  // 刚失败过的歌 20s 内不再重复打接口（上层本来就有 3s/15s/30s 的补拉节奏）
+  const failAt = _lyricFail.get(cacheKey);
+  if (failAt && Date.now() - failAt < LYRIC_FAIL_TTL) return "";
 
-  const src = song.source || "netease";
-  let data = await request("lyric", { id: primaryId, source: src }, null);
-  let lyric = extractLyric(data);
+  return once(`lyric_${cacheKey}`, async () => {
+    const src = song.source || "netease";
+    const params = { id: primaryId, source: src };
+    let data = await request("lyric", params, null);
+    let lyric = extractLyric(data);
 
-  // 代理拿不到（Functions 未发布 / 被限流）时直连上游兜底
-  if (!lyric) {
-    data = await requestDirect("lyric", { id: primaryId, source: src });
-    lyric = extractLyric(data);
-  }
-
-  // lyric_id 与歌曲 id 不一致时，用歌曲 id 再兜底请求一次（代理 + 直连）
-  if (!lyric && song.id && String(song.id) !== String(primaryId)) {
-    data = await request("lyric", { id: song.id, source: src }, null);
-    lyric = extractLyric(data);
+    // 代理拿不到（Functions 未发布 / 被限流）时直连上游兜底
     if (!lyric) {
-      data = await requestDirect("lyric", { id: song.id, source: src });
+      data = await requestDirect("lyric", params);
       lyric = extractLyric(data);
     }
-  }
 
-  // 空 / 失败结果不缓存，便于稍后重播或重试时再次拉取
-  if (lyric) lyricCache.set(cacheKey, lyric);
-  return lyric;
+    // lyric_id 与歌曲 id 不一致时才用歌曲 id 再兜底一次（省掉一半无谓请求）
+    if (!lyric && song.id && String(song.id) !== String(primaryId)) {
+      data = await request("lyric", { id: song.id, source: src }, null);
+      lyric = extractLyric(data);
+      if (!lyric) {
+        data = await requestDirect("lyric", { id: song.id, source: src });
+        lyric = extractLyric(data);
+      }
+    }
+
+    if (lyric) {
+      lyricCache.set(cacheKey, lyric);
+      _lyricFail.delete(cacheKey);
+    } else {
+      _lyricFail.set(cacheKey, Date.now());
+    }
+    return lyric;
+  });
 }
 
 /* ---------- 封面 ---------- */
 const picCache = new Map();
+const PIC_FAIL_TTL = 5 * 60 * 1000;
+const _picFail = new Map();
 
 export async function resolveCover(song) {
   if (!song) return "";
@@ -241,14 +310,21 @@ export async function resolveCover(song) {
   if (!song.pic_id) return "";
   const cacheKey = `${song.source || "netease"}_${song.pic_id}`;
   if (picCache.has(cacheKey)) return picCache.get(cacheKey);
+  const failAt = _picFail.get(cacheKey);
+  if (failAt && Date.now() - failAt < PIC_FAIL_TTL) return "";
 
-  const params = { id: song.pic_id, source: song.source || "netease", size: 300 };
-  const data = await request("pic", params, null);
-  let url = data && typeof data.url === "string" && data.url.startsWith("http") ? data.url : "";
-  if (!url) {
-    const direct = await requestDirect("pic", params);
-    url = direct && typeof direct.url === "string" && direct.url.startsWith("http") ? direct.url : "";
-  }
-  picCache.set(cacheKey, url);
-  return url;
+  return once(`pic_${cacheKey}`, async () => {
+    // 列表两处容器（桌面栏 + 移动抽屉）会同时请求同一张封面，这里合并
+    if (picCache.has(cacheKey)) return picCache.get(cacheKey);
+    const params = { id: song.pic_id, source: song.source || "netease", size: 300 };
+    const data = await request("pic", params, null);
+    let url = data && typeof data.url === "string" && data.url.startsWith("http") ? data.url : "";
+    if (!url) {
+      const direct = await requestDirect("pic", params);
+      url = direct && typeof direct.url === "string" && direct.url.startsWith("http") ? direct.url : "";
+    }
+    if (url) { picCache.set(cacheKey, url); _picFail.delete(cacheKey); }
+    else _picFail.set(cacheKey, Date.now());
+    return url;
+  });
 }

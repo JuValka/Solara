@@ -437,7 +437,12 @@ function toggleFav(song) {
   }
   persist();
   renderActiveList();
-  updateNowPlaying(state.currentSong);
+  // 只刷新爱心状态，不整条重拉封面/歌词（避免一次收藏触发多余请求）
+  if (state.currentSong && songKey(state.currentSong) === k) {
+    const favNow = isFavorite(state.currentSong);
+    dom.favHeart.classList.toggle("active", favNow);
+    dom.fullFavBtn.classList.toggle("active", favNow);
+  }
 }
 
 function activeListRef() {
@@ -929,7 +934,12 @@ function init() {
     state.favorites = merged;
     persist();
     renderActiveList();
-    updateNowPlaying(state.currentSong);
+    // 收藏合并后只需刷新爱心状态，不重复拉封面/歌词
+    if (state.currentSong) {
+      const favNow = isFavorite(state.currentSong);
+      dom.favHeart.classList.toggle("active", favNow);
+      dom.fullFavBtn.classList.toggle("active", favNow);
+    }
   });
 }
 

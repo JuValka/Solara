@@ -41,7 +41,10 @@ async function proxyKuwo(targetRaw: string, request: Request): Promise<Response>
   return new Response(upstream.body, { status: upstream.status, headers: cors(upstream.headers) });
 }
 
-async function proxyApi(url: URL, request: Request, env: any): Promise<Response> {
+// 按接口类型设置边缘缓存时间（秒）：歌词/封面几乎不变，久缓存；歌单/搜索短缓存；直链最短
+const TTL_BY_TYPE: Record<string, number> = { lyric: 86400, pic: 86400, playlist: 900, search: 180, url: 60 };
+
+async function proxyApi(url: URL, request: Request, env: any, waitUntil?: (p: Promise<any>) => void): Promise<Response> {
   const type = url.searchParams.get("types");
 
   // 非白名单接口：不处理，返回默认空态
@@ -58,6 +61,19 @@ async function proxyApi(url: URL, request: Request, env: any): Promise<Response>
     if (key === "target" || key === "callback" || key === "s" || key === "nocache") return;
     apiUrl.searchParams.set(key, value);
   });
+
+  // 同一查询走缓存：前端已去掉随机签名参数，这里用 Cache API 在边缘保存结果，
+  // 多端/多用户重复请求同一首歌词或封面时不再回源上游。
+  const ttl = TTL_BY_TYPE[type as string] || 300;
+  const cacheKey = apiUrl.toString();
+  let cache: any = null;
+  try { cache = (globalThis as any).caches?.default ?? null; } catch { cache = null; }
+  if (cache && request.method === "GET" && ttl > 0) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch { /* 缓存异常时照常回源 */ }
+  }
 
   let upstream: Response;
   try {
@@ -77,12 +93,21 @@ async function proxyApi(url: URL, request: Request, env: any): Promise<Response>
 
   const isEmptySearch = type === "search" && body.trim() === "[]";
   const isError = body.includes('"error"') || body.includes('"status":0');
-  headers.set("Cache-Control", upstream.status === 200 && !isEmptySearch && !isError ? "public, s-maxage=300" : "no-store");
+  const ok = upstream.status === 200 && !isEmptySearch && !isError;
+  headers.set("Cache-Control", ok ? `public, s-maxage=${ttl}, max-age=${Math.min(ttl, 600)}` : "no-store");
 
-  return new Response(body, { status: upstream.status, headers });
+  const res = new Response(body, { status: upstream.status, headers });
+
+  if (cache && ok && ttl > 0) {
+    const toStore = new Response(body, { status: 200, headers });
+    const put = cache.put(cacheKey, toStore).catch(() => {});
+    if (waitUntil) waitUntil(put); else void put;
+  }
+
+  return res;
 }
 
-export async function onRequest({ request, env }: { request: Request; env: any }): Promise<Response> {
+export async function onRequest({ request, env, waitUntil }: { request: Request; env: any; waitUntil?: (p: Promise<any>) => void }): Promise<Response> {
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
@@ -100,5 +125,5 @@ export async function onRequest({ request, env }: { request: Request; env: any }
   const url = new URL(request.url);
   const target = url.searchParams.get("target");
   if (target) return proxyKuwo(target, request);
-  return proxyApi(url, request, env);
+  return proxyApi(url, request, env, waitUntil);
 }
