@@ -6,6 +6,9 @@
 // 本地代理前缀（由内置 server/proxy-server.js 或 CF Pages functions/proxy.ts 转发到上游）
 export const PROXY_BASE = "/proxy";
 
+// 上游基址：代理不可用（如 Pages Functions 未发布 / 被限流）时，前端直连兜底
+export const API_ORIGIN = "https://music-api.gdstudio.xyz/api.php";
+
 // 已支持的音源
 export const SOURCE_OPTIONS = [
   { value: "netease", label: "网易云音乐" },

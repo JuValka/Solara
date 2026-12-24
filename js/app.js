@@ -186,8 +186,9 @@ async function loadLyrics(song) {
   if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = empty ? "block" : "none";
   if (dom.homeLyricScroll) {
     dom.homeLyricScroll.classList.toggle("is-empty", empty);
-    if (empty) dom.homeLyricScroll.textContent = "暂无歌词";
+    if (empty) dom.homeLyricScroll.textContent = "暂无歌词，点击重试";
   }
+  if (empty) dom.desktopLyricsEmpty.textContent = "暂无歌词，点击重试";
   let initIdx = -1;
   state.lyrics.forEach((l, i) => { if (l.time <= 0) initIdx = i; });
   if (dom.homeLyricScroll && state.lyrics.length) syncLyrics(state.lyrics, dom.homeLyricScroll, state.lyrics[initIdx] ? state.lyrics[initIdx].time : 0);
@@ -197,14 +198,17 @@ async function loadLyrics(song) {
 }
 
 let _lyricRetryTimer = null;
-function scheduleLyricRetry(song, myKey) {
+// 空歌词最多补拉 3 次（3s / 15s / 30s，跨越 CF 1015 的 30s 冷却窗口），切歌即取消
+const _LYRIC_RETRY_DELAYS = [3000, 15000, 30000];
+function scheduleLyricRetry(song, myKey, attempt = 0) {
+  if (attempt >= _LYRIC_RETRY_DELAYS.length) return;
   if (_lyricRetryTimer) clearTimeout(_lyricRetryTimer);
   _lyricRetryTimer = setTimeout(async () => {
     if (state.currentSong && songKey(state.currentSong) !== myKey) return;
     const text = await api.resolveLyric(song);
     if (state.currentSong && songKey(state.currentSong) !== myKey) return;
     const lines = parseLyricText(text);
-    if (!lines.length) return;
+    if (!lines.length) { scheduleLyricRetry(song, myKey, attempt + 1); return; }
     state.lyrics = lines;
     state.currentLyricIdx = -1;
     renderLyrics(state.lyrics, dom.desktopLyricsScroll);
@@ -215,7 +219,8 @@ function scheduleLyricRetry(song, myKey) {
     if (dom.homeLyricScroll) {
       dom.homeLyricScroll.classList.remove("is-empty");
     }
-  }, 2500);
+    syncProgress();
+  }, _LYRIC_RETRY_DELAYS[attempt]);
 }
 
 /* ============ 渲染：队列 / 收藏 ============ */
@@ -761,7 +766,20 @@ function bindEvents() {
   // 全屏歌词（桌面 / 移动端共用）
   dom.lyricsBadge.onclick = openFullstage;
   if (dom.coverWrap) dom.coverWrap.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
-  if (dom.homeLyricScroll) dom.homeLyricScroll.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
+  // 歌词为空时点击歌词区重新拉取；有歌词则按端行为打开全屏
+  const retryLyricsIfEmpty = () => {
+    if (!state.lyrics.length && state.currentSong) { loadLyrics(state.currentSong); return true; }
+    return false;
+  };
+  if (dom.homeLyricScroll) dom.homeLyricScroll.onclick = () => {
+    if (retryLyricsIfEmpty()) return;
+    if (window.innerWidth < 1024) openFullstage();
+  };
+  if (dom.desktopLyricsEmpty) dom.desktopLyricsEmpty.onclick = () => { retryLyricsIfEmpty(); };
+  if (dom.mobileLyricsEmpty) {
+    dom.mobileLyricsEmpty.style.pointerEvents = "auto";
+    dom.mobileLyricsEmpty.onclick = () => { retryLyricsIfEmpty(); };
+  }
   // Esc 关闭全屏歌词
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !dom.fullstage.hidden) closeFullstage();
