@@ -46,6 +46,13 @@ function waitReady(audio) {
 export function createPlayer(audio, hooks) {
   let _token = 0;
   let _lastError = null;
+  let _loading = false; // 正在为当前曲目取直链 / 载入音频
+  let _stale = false; // 上一首已停、当前还没有可用音频（等链接中或加载失败）
+  let _slowTimer = null;
+
+  function clearSlowTimer() {
+    if (_slowTimer) { clearTimeout(_slowTimer); _slowTimer = null; }
+  }
 
   function currentList() {
     return hooks.getList() || [];
@@ -55,6 +62,19 @@ export function createPlayer(audio, hooks) {
     const token = ++_token;
     const { startTime = 0, isRetry = false } = opts;
     if (!song) return;
+
+    if (!isRetry) {
+      // 切歌第一时刻：立刻停掉上一首，不能等新直链回来（上游限流时可能要等 30~45s）
+      try { audio.pause(); } catch (_) { /* 忽略 */ }
+      try { audio.currentTime = 0; } catch (_) { /* 忽略 */ }
+      _stale = true;
+      _loading = true;
+      clearSlowTimer();
+      hooks.onLoadingStart?.(song);
+      _slowTimer = setTimeout(() => {
+        if (token === _token && _loading) hooks.onLoadingSlow?.(song);
+      }, 1500);
+    }
 
     hooks.beforePlay?.(song);
 
@@ -82,8 +102,12 @@ export function createPlayer(audio, hooks) {
       if (token !== _token) return;
       if (!selected) throw _lastError || new Error("audio load failed");
 
+      _stale = false;
       hooks.setCurrentSong?.(song, selected);
       if (startTime > 0) audio.currentTime = startTime;
+
+      // 此时已拿到可用音频，播放按钮恢复正常交互
+      if (_loading) { _loading = false; clearSlowTimer(); hooks.onLoadingEnd?.(song); }
 
       const p = audio.play();
       if (p) p.catch((err) => {
@@ -99,11 +123,24 @@ export function createPlayer(audio, hooks) {
       } else {
         hooks.notify?.("播放失败，请稍后重试", "error");
       }
+    } finally {
+      // 只有最新一次请求负责收尾，避免旧请求把新曲目的加载态清掉
+      if (token === _token) {
+        _loading = false;
+        clearSlowTimer();
+        hooks.onLoadingEnd?.(song);
+      }
     }
   }
 
   function toggle() {
     if (!hooks.getCurrentSong()) return;
+    if (_loading) {
+      hooks.notify?.("正在获取播放链接，请稍候…", "info");
+      return;
+    }
+    // 上一首已停下但还没换上新音频：这里重新加载当前曲目，而不是播回上一首
+    if (_stale) { play(hooks.getCurrentSong()); return; }
     if (audio.paused) {
       const p = audio.play();
       if (p) p.catch(() => hooks.notify?.("播放失败，请检查网络连接", "error"));
@@ -185,5 +222,5 @@ export function createPlayer(audio, hooks) {
     }
   }
 
-  return { play, toggle, next, prev, ended, seek, setVolume, download, get audio() { return audio; } };
+  return { play, toggle, next, prev, ended, seek, setVolume, download, isLoading: () => _loading, get audio() { return audio; } };
 }

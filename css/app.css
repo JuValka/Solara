@@ -246,3 +246,11 @@ body.is-playing .stage__cover { transform: scale(1.015); }
   background: var(--glass); border: 1px solid var(--glass-border); color: var(--text-sub); font-size: 13px;
 }
 .list-empty { padding: 40px 20px; text-align: center; color: var(--text-faint); font-size: 14px; }
+
+/* ===== 切歌加载态：直链还在路上（可能被上游限流）时，播放键呼吸提示 ===== */
+.ctrlbtn--play.is-loading > svg { animation: solara-loading-pulse 1.1s ease-in-out infinite; }
+.ctrlbtn--play.is-loading { opacity: .7; }
+@keyframes solara-loading-pulse {
+  0%, 100% { opacity: .3; }
+  50% { opacity: 1; }
+}

@@ -113,15 +113,48 @@ const hooks = {
   notify: toast,
 
   beforePlay: (song) => {
+    const k = songKey(song);
+    // 切歌第一时刻就整体切到新曲目：标题/封面/歌词全部换成新的，进度归零
+    state.currentSong = song;
+    state.currentAudioUrl = null;
     dom.songTitle.textContent = song.name;
     dom.songArtist.textContent = song.artist;
+    dom.barTitle.textContent = song.name;
+    dom.barArtist.textContent = song.artist;
+    dom.fullTitle.textContent = song.name;
+    dom.fullArtist.textContent = song.artist;
+    dom.sourceChip.textContent = sourceLabel(song.source);
+    dom.qualityLabel.textContent = qualityLabel(state.quality);
+    if (dom.progressBar) dom.progressBar.value = "0";
+    if (dom.currentTime) dom.currentTime.textContent = "00:00";
+    if (dom.durationTime) dom.durationTime.textContent = "--:--";
+    if (_lyricsKey !== k) {
+      _lyricsKey = k;
+      clearLyrics("歌词加载中…");
+    }
+    persist();
+    // 封面与歌词立即开始加载，不等音频直链（上游限流时直链可能要等几十秒）
+    updateNowPlaying(song);
   },
 
   setCurrentSong: (song, audioUrl) => {
     state.currentSong = song;
     state.currentAudioUrl = audioUrl;
     persist();
-    updateNowPlaying(song);
+    // beforePlay 已经渲染过新曲目信息，这里只在确实换了曲目时补一次兜底
+    if (_lyricsKey !== songKey(song)) updateNowPlaying(song);
+  },
+
+  onLoadingStart: () => {
+    if (dom.playPauseBtn) dom.playPauseBtn.classList.add("is-loading");
+  },
+
+  onLoadingSlow: () => {
+    toast("正在获取播放链接，上游限流时可能需要等待几十秒…", "info");
+  },
+
+  onLoadingEnd: () => {
+    if (dom.playPauseBtn) dom.playPauseBtn.classList.remove("is-loading");
   },
 
   afterPlay: () => {
@@ -167,14 +200,17 @@ async function updateNowPlaying(song) {
   dom.favHeart.classList.toggle("active", fav);
   dom.fullFavBtn.classList.toggle("active", fav);
 
-  // 封面（异步解析，失败保留占位）
-  const cover = await api.resolveCover(song);
-  if (state.currentSong && songKey(state.currentSong) === songKey(song)) {
-    setCover(dom.coverImg, dom.coverPlaceholder, cover);
-  }
+  // 封面与歌词并行拉取，互不阻塞（上游限流时串行排队会明显变慢）
+  void refreshCover(song);
+  void loadLyrics(song);
+}
 
-  // 歌词
-  loadLyrics(song);
+/** 异步取封面；期间若已切歌则丢弃结果 */
+async function refreshCover(song) {
+  const key = songKey(song);
+  const cover = await api.resolveCover(song);
+  if (!state.currentSong || songKey(state.currentSong) !== key) return;
+  setCover(dom.coverImg, dom.coverPlaceholder, cover);
 }
 
 let _lyricsKey = null;
@@ -594,7 +630,11 @@ function openQualityMenu(anchor) {
     state.quality = normalizeQuality(v);
     persist();
     dom.qualityLabel.textContent = qualityLabel(v);
-    if (state.currentSong) await player.play(state.currentSong, { preserveProgress: true });
+    if (state.currentSong) {
+      // 切换音质：保留当前进度重新取直链；拿到新链接后才落位播放
+      const at = player.audio.currentTime || 0;
+      await player.play(state.currentSong, { startTime: at > 0 ? at : 0 });
+    }
   });
 }
 
