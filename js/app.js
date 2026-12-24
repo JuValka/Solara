@@ -943,14 +943,20 @@ function init() {
   // 服务端已门禁；这里再核对会话，未登录则跳转登录入口
   ensureAuth();
 
-  // 左上角 Logo：点击清理本地缓存（无独立 UI 入口）；同时把接口挂到 window 上
+  // 左上角 Logo：双击清理本地缓存（单击不动作）；接口同时挂到 window
   if (dom.brand) {
-    dom.brand.setAttribute("title", "点击左侧图标清除本地缓存");
+    dom.brand.setAttribute("title", "双击左上角图标清除本地缓存");
     // 只给图标与文字加热区：移动端 brand 容器会横向铺满，整块点击容易误触
+    let _lastTap = 0;
     dom.brand.querySelectorAll(".topbar__logo, .topbar__name").forEach((el) => {
       el.setAttribute("role", "button");
       el.setAttribute("tabindex", "0");
-      el.addEventListener("click", () => { clearLocalCache(); });
+      // 手动判双击（移动端 dblclick 不稳），两次间隔 < 500ms 才算
+      el.addEventListener("click", () => {
+        const now = Date.now();
+        if (now - _lastTap < 500) { _lastTap = 0; clearLocalCache(); }
+        else _lastTap = now;
+      });
       el.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clearLocalCache(); }
       });

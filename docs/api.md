@@ -223,7 +223,8 @@ await window.__solaraCache.clear();        // 控制台调试入口
 - 清理内容：IndexedDB（库 `solara-cache`）全部条目 + localStorage 里 `solara.c:` 前缀条目 + 进程内内存缓存（`_ttlCache`/`urlCache`/`lyricCache`/`picCache`/失败计数）。
 - **不动**应用状态：播放队列、当前曲目、音量、音质、搜索音源、收藏（`solara.h5.*`），也不打断正在播放的音频。
 - 不重置上游请求冷却，避免“清缓存”被当成连续重试触发限流。
-- UI 入口：点击左上角 **Solara** 图标或文字（移动端只有图标/文字是热区，不会整条误触）。
+- UI 入口：**双击**左上角 **Solara** 图标或文字（两次间隔 500ms 内；单击无动作，避免误碰）。移动端只有图标/文字是热区。
+- 优先用接口触发：页面部署后若控制台 `typeof window.Solara` 不是 `object`，说明拿到的还是旧版本 `app.js`（Pages 构建未完成或浏览器/CDN 缓存），强刷即可。
 - 查询缓存现状：`await window.__solaraCache.info()` → `{ backend, reason, entries, lsEntries }`。
 
 ## 6. 错误码与降级

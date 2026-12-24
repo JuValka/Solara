@@ -6,7 +6,7 @@
 
 - 新增前端接口 `window.Solara.clearCache()`（等价 `window.__solaraCache.clear()`），清 IndexedDB 条目、localStorage `solara.c:` 条目与内存缓存；保留播放队列/音量/收藏等应用状态，不打断正在播放的音频；
 - `api.js` 新增 `clearMemoryCache()`，避免“清完本地缓存又被内存旧结果填回”；
-- 左上角 Solara 图标/文字点击即清理缓存（无独立 UI 入口），移动端只有图标与文字是热区，避免整条顶栏误触；命中后 Toast 提示清理条数。
+- 左上角 Solara 图标/文字 **双击**才清理缓存（单击不动作，防误碰），移动端只有图标与文字是热区，避免整条顶栏误触；命中后 Toast 提示清理条数。
 
 ## 2026-12-24 · 缓存后端自愈与自诊断
 
