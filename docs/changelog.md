@@ -2,6 +2,13 @@
 
 按时间倒序，只记录影响行为或架构的变更（样式微调不逐条列）。
 
+## 2026-12-24 · 缓存后端自愈与自诊断
+
+- `js/cache.js` 不再「一次探测定终身」：IndexedDB 打不开（无痕模式、站点数据被禁、驱动异常）时退 `localStorage`，并在 60 秒后自动重试 IndexedDB，成功后把 localStorage 里的历史条目**自动搬回** IndexedDB；
+- 读操作两种后端都查（切换过后端也能读到旧条目）；IndexedDB 写入失败时就地转写 localStorage，条目不会因为后端故障丢失；
+- 新增 `window.__solaraCache`（`info()` / `clear()` / `get()` / `set()` / `del()`），`cacheInfo()` 返回 `{ backend, reason, entries, lsEntries }`，控制台一条命令就能看出当前到底写在哪个后端、以及退化原因；
+- 排查口径：localStorage 里出现 `solara.c:` 前缀条目 = 已退化到 localStorage；只有 `solara.h5.*` = 还没触发任何缓存写入（IndexedDB 会在第一次播放/搜索时才建库）。
+
 ## 2026-12-24 · `_routes.json`：静态资源不再占用 Function 调用额度
 
 - 根中间件默认对所有请求生效，一次页面加载约 17 次 Function 调用（1 HTML + 4 CSS + 12 JS + 图标）；
