@@ -58,7 +58,6 @@ const dom = {
   searchResultTitle: $("searchResultTitle"),
   searchBackBtn: $("searchBackBtn"),
 
-  barCover: $("barCover"),
   barTitle: $("barTitle"),
   barArtist: $("barArtist"),
   repeatBtn: $("repeatBtn"),
@@ -140,7 +139,6 @@ async function updateNowPlaying(song) {
     dom.barTitle.textContent = "未播放";
     dom.barArtist.textContent = "—";
     setCover(dom.coverImg, dom.coverPlaceholder, "");
-    setCover(dom.barCover, null, "");
     if (dom.homeLyricScroll) dom.homeLyricScroll.innerHTML = "";
     if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = "none";
     _lyricsKey = null;
@@ -173,7 +171,6 @@ async function updateNowPlaying(song) {
   const cover = await api.resolveCover(song);
   if (state.currentSong && songKey(state.currentSong) === songKey(song)) {
     setCover(dom.coverImg, dom.coverPlaceholder, cover);
-    setCover(dom.barCover, null, cover);
   }
 
   // 歌词

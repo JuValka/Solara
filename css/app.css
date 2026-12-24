@@ -190,8 +190,7 @@ body.is-playing .stage__cover { transform: scale(1.015); }
   backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
   box-shadow: var(--shadow); z-index: 50;
 }
-.playerbar__track { display: flex; align-items: center; gap: 12px; width: clamp(180px, 20vw, 280px); min-width: 0; }
-.playerbar__cover { width: clamp(40px, 5.6vh, 54px); height: clamp(40px, 5.6vh, 54px); border-radius: 12px; object-fit: cover; background: var(--glass); }
+.playerbar__track { display: flex; align-items: center; gap: 12px; width: clamp(160px, 18vw, 250px); min-width: 0; }
 .playerbar__text { min-width: 0; }
 .playerbar__title { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .playerbar__artist { font-size: 12.5px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

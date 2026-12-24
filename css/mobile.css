@@ -56,12 +56,11 @@
     bottom: 12px; width: calc(100% - 24px); height: 72px;
     padding: 0 16px 14px; gap: 14px; border-radius: 22px; z-index: 130;
   }
-  .playerbar__track { width: auto; flex: 1; min-width: 0; gap: 11px; }
-  .playerbar__cover { width: 44px; height: 44px; border-radius: 12px; }
+  .playerbar__track { width: auto; flex: 1 1 34%; min-width: 0; gap: 0; }
   .playerbar__title { font-size: 13.5px; }
   .playerbar__artist { font-size: 12px; }
   .playerbar__controls { flex: 0 1 auto; }
-  .playerbar__row { gap: 16px; }
+  .playerbar__row { gap: 9px; }
   /* 移动端进度条：贴播放栏底部的一条细线 */
   .playerbar__progress {
     display: flex; position: absolute; left: 16px; right: 16px; bottom: 7px;
@@ -72,8 +71,8 @@
   .playerbar__progress .slider::-moz-range-thumb { width: 10px; height: 10px; }
   .playerbar__time { display: none; }
   .playerbar__volume { display: none; }
-  .ctrlbtn { width: 36px; height: 36px; }
-  .ctrlbtn--play { width: 48px; height: 48px; }
+  .ctrlbtn { width: 34px; height: 34px; }
+  .ctrlbtn--play { width: 44px; height: 44px; }
 
   /* 全屏歌词舞台 */
   .fullstage {
@@ -130,7 +129,10 @@
   .sheet__list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 }
 
-/* 超小屏微调 */
+/* 超小屏微调：小屏保留歌名歌手，只压缩字号与宽度，不再隐藏文字 */
 @media (max-width: 380px) {
-  .playerbar__track .playerbar__text { display: none; }
+  .playerbar__track { flex: 1 1 40%; }
+  .playerbar__title { font-size: 12.5px; }
+  .playerbar__artist { font-size: 11px; }
+  .playerbar__row { gap: 10px; }
 }
