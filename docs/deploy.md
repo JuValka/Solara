@@ -12,12 +12,17 @@
 
 ## 2. 发布
 
-### 方式 A：Git 集成（推荐）
+### 方式 A：GitHub 仓库 + 自动部署（推荐）
 
-1. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git，选中仓库与分支（如 `main`）。
-2. 构建设置：**Framework preset: None**，**Build command: 留空**，**Build output directory: `/`**。
-3. 保存并部署。每次 push 到该分支即自动重新发布，`functions/` 会随静态资源一起打包。
-4. 首次部署后到项目 → Settings → 变量与绑定，按第 3 节配置。
+思路：先把仓库 **Fork 到自己账号**、建好自己的分支，再把 Cloudflare Pages 关联到这份 fork，之后每次 push 自动发布。
+
+1. **Fork**：打开 `https://github.com/JuValka/Solara` → **Fork** → 选自己的账号。上游仓库只读，不 fork 无法推送自己的改动。
+2. **建分支**：在 `<你的账号>/Solara` 里从 `main` 拉一个工作分支（如 `deploy`、`my-main`）；也可以直接用 fork 的 `main`。
+3. **关联**：Cloudflare Dashboard → Workers & Pages → Create → Pages → **Connect to Git** → 授权 GitHub → 选中 `<你的账号>/Solara` → 生产分支选你在用的那条。
+4. **构建设置**：Framework preset `None`；**Build command 留空**；**Build output directory `/`**。仓库根目录即产物，`functions/` 会随同一次部署发布。
+5. 保存部署；此后向该分支 push 即自动重新构建（非生产分支的 push 会生成预览 URL）。
+6. 自定义域名：项目 → Custom domains → 添加域名，按提示在 DNS 加 CNAME 到 `<project>.pages.dev`。
+7. 到项目 → Settings → 变量与绑定，按第 3 节配置。
 
 ### 方式 B：命令行
 

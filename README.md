@@ -72,12 +72,22 @@ node server\proxy-server.js
 
 ## 部署到 Cloudflare Pages
 
-两条路径二选一，细节见 [`docs/deploy.md`](docs/deploy.md)：
+### 方式一：从 GitHub 仓库自动部署（推荐）
 
-1. **Git 集成**：仓库根目录即产物（`pages_build_output_dir = "."`，构建命令留空），`functions/` 会一起发布。
-2. **命令行**：在仓库根执行 `npx wrangler pages deploy . --project-name solara`。
+一次配置，之后只管 `git push`，Cloudflare 会自动重新构建发布。流程是「**Fork 到自己账号 → 建分支 → Cloudflare 关联该仓库 → 自动部署**」：
 
-关键点：`functions/` 必须与静态资源同一次发布，否则 `/proxy` 404、前端会退回直连（可播放但更易被上游限流）。
+1. **Fork 到自己的 GitHub**：打开 `https://github.com/JuValka/Solara`，右上角 **Fork** → 目标选自己的账号（原仓库只读，直接改没有推送权限）。
+2. **建立自己的分支**：Fork 后得到 `<你的账号>/Solara`，在 `main` 基础上新建工作分支（如 `deploy` 或 `my-main`）用于自己的改动；也可以直接用 fork 的 `main`。
+3. **Cloudflare 关联仓库**：Dashboard → Workers & Pages → Create → Pages → Connect to Git → 授权 GitHub → 选择 `<你的账号>/Solara` → **生产分支选你在用的那条**（如 `main` / `deploy`）。
+4. **构建设置**：Framework preset `None`，**Build command 留空**，**Build output directory `/`**（仓库根目录即产物，`functions/` 会一起发布）。
+5. 保存并部署；之后往该分支 push 一次，Cloudflare 就会自动重新构建并上线，无需手动操作。
+6. 需要独立域名：项目 → Custom domains → 添加域名并按提示加 CNAME。
+
+> 关键点：**分支**就是部署来源。想让预览环境和线上分开，可以把生产分支设成 `main`、日常改动推到别的分支（会自动生成预览 URL）；`functions/` 必须与静态资源同一次发布，否则 `/proxy` 404、歌单拿不到。
+
+### 方式二：命令行发布
+
+在仓库根目录执行 `npx wrangler pages deploy . --project-name solara`，详见 [`docs/deploy.md`](docs/deploy.md)。
 
 ## 请求与缓存策略
 
