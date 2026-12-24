@@ -2,6 +2,12 @@
 
 按时间倒序，只记录影响行为或架构的变更（样式微调不逐条列）。
 
+## 2026-12-24 · 修复左上角 Logo 点不动：背景装饰层拦截点击
+
+- 根因：`.bg-aurora` / `.bg-blob` / `.bg-vignette` 三个纯装饰背景层没有 `pointer-events: none`，且 `.bg-aurora` 是 `position: fixed; z-index: 0` 形成了层叠上下文，压在顶栏之上——`elementsFromPoint` 在 Logo 中心命中的是 `.bg-vignette`，真实点击落不到 Logo 上；
+- 修复：三个背景层统一 `pointer-events: none`，并把 `.topbar` 提到 `position: relative; z-index: 2`；
+- Logo 清缓存改为**绑定在 brand 容器捕获阶段**：点图标、文字或中间空白都命中，不再依赖子元素热区；单击给一句「再点一次即可清除本地缓存」，500ms 内第二次点击执行清理。
+
 ## 2026-12-24 · 本地缓存清理接口 + 左上角 Logo 热区
 
 - 新增前端接口 `window.Solara.clearCache()`（等价 `window.__solaraCache.clear()`），清 IndexedDB 条目、localStorage `solara.c:` 条目与内存缓存；保留播放队列/音量/收藏等应用状态，不打断正在播放的音频；

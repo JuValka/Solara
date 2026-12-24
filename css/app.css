@@ -10,6 +10,7 @@
 .topbar {
   height: var(--topbar-h); flex: none;
   display: flex; align-items: center; gap: 16px;
+  position: relative; z-index: 2;
 }
 .topbar__brand {
   display: flex; align-items: center; gap: 10px; min-width: 180px;

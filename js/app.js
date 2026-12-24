@@ -943,26 +943,28 @@ function init() {
   // 服务端已门禁；这里再核对会话，未登录则跳转登录入口
   ensureAuth();
 
-  // 左上角 Logo：双击清理本地缓存（单击不动作）；接口同时挂到 window
+  // 左上角 Logo：双击清理本地缓存（单击无动作，第一次点击给提示）；接口同时挂到 window
   if (dom.brand) {
     dom.brand.setAttribute("title", "双击左上角图标清除本地缓存");
-    // 只给图标与文字加热区：移动端 brand 容器会横向铺满，整块点击容易误触
     let _lastTap = 0;
-    dom.brand.querySelectorAll(".topbar__logo, .topbar__name").forEach((el) => {
-      el.setAttribute("role", "button");
-      el.setAttribute("tabindex", "0");
-      // 手动判双击（移动端 dblclick 不稳），两次间隔 < 500ms 才算
-      el.addEventListener("click", () => {
-        const now = Date.now();
-        if (now - _lastTap < 500) { _lastTap = 0; clearLocalCache(); }
-        else _lastTap = now;
-      });
-      el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clearLocalCache(); }
-      });
+    // 直接绑在 brand 容器上（捕获阶段）：点图标、文字或中间的 svg 都能命中，
+    // 不依赖子元素热区，移动端也不会因为容器铺满而失效。
+    const onBrandClick = () => {
+      const now = Date.now();
+      if (now - _lastTap < 500) {
+        _lastTap = 0;
+        clearLocalCache();
+      } else {
+        _lastTap = now;
+        toast("再点一次即可清除本地缓存", "info");
+      }
+    };
+    dom.brand.addEventListener("click", onBrandClick, true);
+    dom.brand.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clearLocalCache(); }
     });
   }
-  const expose = { clearCache: clearLocalCache, cacheInfo };
+  const expose = { clearCache: clearLocalCache, cacheInfo, build: "2026-12-24.3" };
   window.Solara = Object.assign(window.Solara || {}, expose);
   if (window.__solaraCache) window.__solaraCache.clear = clearLocalCache;
 
