@@ -205,10 +205,23 @@ async function updateNowPlaying(song) {
   void loadLyrics(song);
 }
 
+/** 合并多次落盘：列表里几十行封面回填时不必每次都写 localStorage */
+let _persistTimer = 0;
+function persistSoon() {
+  if (_persistTimer) return;
+  _persistTimer = setTimeout(() => { _persistTimer = 0; persist(); }, 800);
+}
+
 /** 异步取封面；期间若已切歌则丢弃结果 */
 async function refreshCover(song) {
   const key = songKey(song);
   const cover = await api.resolveCover(song);
+  if (!cover) return;
+  // 把取到的封面地址写回歌曲对象并随队列持久化：下次打开列表连封面接口都不用问
+  if (!song.pic) {
+    song.pic = cover;
+    persistSoon();
+  }
   if (!state.currentSong || songKey(state.currentSong) !== key) return;
   setCover(dom.coverImg, dom.coverPlaceholder, cover);
 }
@@ -346,6 +359,8 @@ function hydrateCovers(container, songs) {
       if (!song) return;
       api.resolveCover(song).then((url) => {
         if (!url || ph.isConnected === false) return;
+        // 写回歌曲对象，随队列持久化，避免下次渲染再取一次封面
+        if (!song.pic) { song.pic = url; persistSoon(); }
         const img = document.createElement("img");
         img.className = "track-item__cover";
         img.alt = "";

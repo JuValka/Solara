@@ -6,6 +6,7 @@
 
 import { PROXY_BASE, API_ORIGIN, ALLOWED_TYPES } from "./config.js";
 import { sanitizeSong } from "./store.js";
+import { cacheGet, cacheSet, cacheDel } from "./cache.js";
 
 /** 白名单校验：非已知接口类型直接返回默认值，不发起网络请求 */
 function assertType(type) {
@@ -106,6 +107,21 @@ function ttlSet(key, value, ttl) {
   _ttlCache.set(key, { value, ts: Date.now(), ttl });
 }
 
+/**
+ * 落盘 TTL（IndexedDB / localStorage，跨刷新、跨会话生效）。
+ * 目标：同一份结果只向上游要一次。歌词与封面几乎不变 → 长期保留；
+ * 歌单 / 搜索按小时级；音频直链有时效性 → 只留很短，过期即重取。
+ */
+const DISK = {
+  lyric: 30 * 24 * 60 * 60 * 1000,
+  lyricEmpty: 12 * 60 * 60 * 1000,   // 已知取不到歌词：12 小时内不再回源
+  pic: 7 * 24 * 60 * 60 * 1000,
+  picEmpty: 6 * 60 * 60 * 1000,
+  playlist: 6 * 60 * 60 * 1000,
+  search: 60 * 60 * 1000,
+  url: 10 * 60 * 1000,
+};
+
 // 上游 Cloudflare 1015 会带 retry_after（秒），据此设置全局冷却窗口
 let _cooldownUntil = 0;
 function retryAfterOf(resp, text) {
@@ -165,6 +181,12 @@ export async function searchSongs(keyword, source, count = 20, page = 1) {
   const cacheKey = `search_${source}_${keyword}_${count}_${page}`;
   const hit = ttlGet(cacheKey);
   if (hit) return hit;
+  // 落盘命中：同一次搜索不再回源
+  const stored = await cacheGet(`search|${cacheKey}`);
+  if (Array.isArray(stored) && stored.length) {
+    ttlSet(cacheKey, stored, SEARCH_TTL);
+    return stored;
+  }
 
   return once(cacheKey, async () => {
     let data = await request("search", params, []);
@@ -174,7 +196,10 @@ export async function searchSongs(keyword, source, count = 20, page = 1) {
     }
     if (!Array.isArray(data)) return [];
     const songs = data.map(sanitizeSong).filter(Boolean);
-    if (songs.length) ttlSet(cacheKey, songs, SEARCH_TTL);
+    if (songs.length) {
+      ttlSet(cacheKey, songs, SEARCH_TTL);
+      cacheSet(`search|${cacheKey}`, songs, DISK.search);
+    }
     return songs;
   });
 }
@@ -185,6 +210,12 @@ export async function getPlaylistTracks(playlistId, limit = 20) {
   const cacheKey = `playlist_${playlistId}_${limit}`;
   const hit = ttlGet(cacheKey);
   if (hit) return hit;
+  // 榜单是低频变动数据：落盘 6 小时，连点雷达也不会重复回源
+  const stored = await cacheGet(`playlist|${cacheKey}`);
+  if (Array.isArray(stored) && stored.length) {
+    ttlSet(cacheKey, stored, PLAYLIST_TTL);
+    return stored;
+  }
 
   return once(cacheKey, async () => {
     let data = await request("playlist", { id: playlistId, limit, offset: 0 }, null);
@@ -208,7 +239,10 @@ export async function getPlaylistTracks(playlistId, limit = 20) {
       });
     }).filter(Boolean);
     // 只有真拿到歌单才缓存，空结果下次还可以再试
-    if (songs.length) ttlSet(cacheKey, songs, PLAYLIST_TTL);
+    if (songs.length) {
+      ttlSet(cacheKey, songs, PLAYLIST_TTL);
+      cacheSet(`playlist|${cacheKey}`, songs, DISK.playlist);
+    }
     return songs;
   });
 }
@@ -219,17 +253,33 @@ const URL_CACHE_TTL = 15 * 60 * 1000;
 
 export async function resolveSongUrl(song, quality = "320", nocache = false) {
   const cacheKey = `${song.source || "netease"}_${song.id}_${quality}`;
-  const cached = urlCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < URL_CACHE_TTL && cached.url) {
-    return cached.url;
+  const diskKey = `url|${cacheKey}`;
+
+  if (nocache) {
+    // 播放失败重试：必须绕开缓存，否则会拿回同一条失效直链
+    urlCache.delete(cacheKey);
+    cacheDel(diskKey);
+  } else {
+    const cached = urlCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < URL_CACHE_TTL && cached.url) {
+      return cached.url;
+    }
+    const stored = await cacheGet(diskKey);
+    if (typeof stored === "string" && stored) {
+      urlCache.set(cacheKey, { url: stored, ts: Date.now() });
+      return stored;
+    }
   }
+
   const params = { id: song.id, source: song.source || "netease", br: quality };
   if (nocache) params.nocache = "true";
 
   return once(`url_${cacheKey}_${nocache ? 1 : 0}`, async () => {
     // 同一首歌的并发取链（切歌抖动、连点）合并成一次请求
-    const again = urlCache.get(cacheKey);
-    if (again && Date.now() - again.ts < URL_CACHE_TTL && again.url) return again.url;
+    if (!nocache) {
+      const again = urlCache.get(cacheKey);
+      if (again && Date.now() - again.ts < URL_CACHE_TTL && again.url) return again.url;
+    }
 
     const data = await request("url", params, null);
     let url = data && data.url ? data.url : null;
@@ -238,7 +288,10 @@ export async function resolveSongUrl(song, quality = "320", nocache = false) {
       const direct = await requestDirect("url", params);
       url = direct && direct.url ? direct.url : null;
     }
-    if (url) urlCache.set(cacheKey, { url, ts: Date.now() });
+    if (url) {
+      urlCache.set(cacheKey, { url, ts: Date.now() });
+      cacheSet(diskKey, url, DISK.url);
+    }
     return url;
   });
 }
@@ -263,6 +316,16 @@ export async function resolveLyric(song) {
   const primaryId = song.lyric_id || song.id;
   const cacheKey = `${song.source || "netease"}_${primaryId}`;
   if (lyricCache.has(cacheKey)) return lyricCache.get(cacheKey);
+  const diskKey = `lyric|${cacheKey}`;
+  // 落盘命中：歌词一旦取到就不再回源；"" 表示已知这首歌没有歌词，也不回源
+  const stored = await cacheGet(diskKey);
+  if (stored !== null) {
+    if (stored) {
+      lyricCache.set(cacheKey, stored);
+      return stored;
+    }
+    return "";
+  }
   // 刚失败过的歌 20s 内不再重复打接口（上层本来就有 3s/15s/30s 的补拉节奏）
   const failAt = _lyricFail.get(cacheKey);
   if (failAt && Date.now() - failAt < LYRIC_FAIL_TTL) return "";
@@ -292,8 +355,11 @@ export async function resolveLyric(song) {
     if (lyric) {
       lyricCache.set(cacheKey, lyric);
       _lyricFail.delete(cacheKey);
+      cacheSet(diskKey, lyric, DISK.lyric);
     } else {
       _lyricFail.set(cacheKey, Date.now());
+      // 已知无歌词也落盘，避免同一首歌每次播放都白跑 2~4 次请求
+      cacheSet(diskKey, "", DISK.lyricEmpty);
     }
     return lyric;
   });
@@ -310,6 +376,15 @@ export async function resolveCover(song) {
   if (!song.pic_id) return "";
   const cacheKey = `${song.source || "netease"}_${song.pic_id}`;
   if (picCache.has(cacheKey)) return picCache.get(cacheKey);
+  const diskKey = `pic|${cacheKey}`;
+  const stored = await cacheGet(diskKey);
+  if (stored !== null) {
+    if (stored) {
+      picCache.set(cacheKey, stored);
+      return stored;
+    }
+    return "";
+  }
   const failAt = _picFail.get(cacheKey);
   if (failAt && Date.now() - failAt < PIC_FAIL_TTL) return "";
 
@@ -323,8 +398,14 @@ export async function resolveCover(song) {
       const direct = await requestDirect("pic", params);
       url = direct && typeof direct.url === "string" && direct.url.startsWith("http") ? direct.url : "";
     }
-    if (url) { picCache.set(cacheKey, url); _picFail.delete(cacheKey); }
-    else _picFail.set(cacheKey, Date.now());
+    if (url) {
+      picCache.set(cacheKey, url);
+      _picFail.delete(cacheKey);
+      cacheSet(diskKey, url, DISK.pic);
+    } else {
+      _picFail.set(cacheKey, Date.now());
+      cacheSet(diskKey, "", DISK.picEmpty);
+    }
     return url;
   });
 }

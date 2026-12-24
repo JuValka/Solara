@@ -139,8 +139,10 @@ export function createPlayer(audio, hooks) {
       hooks.notify?.("正在获取播放链接，请稍候…", "info");
       return;
     }
-    // 上一首已停下但还没换上新音频：这里重新加载当前曲目，而不是播回上一首
-    if (_stale) { play(hooks.getCurrentSong()); return; }
+    // 上一首已停下但还没换上新音频，或刷新页面后 <audio> 还是空的：
+    // 这里重新加载当前曲目，而不是对一个没有 src 的 audio 调 play()
+    //（那只会得到一个 paused=false 但不出声的假播放态）
+    if (_stale || !audio.currentSrc) { play(hooks.getCurrentSong()); return; }
     if (audio.paused) {
       const p = audio.play();
       if (p) p.catch(() => hooks.notify?.("播放失败，请检查网络连接", "error"));
