@@ -38,20 +38,23 @@
   .stage__lyrics { display: none; }
 
   /* 移动端主页多行歌词预览（点击进入全屏歌词） */
+  /* 3 行窗口：当前行居中高亮，可滚动以对齐全屏歌词 */
   .stage__home-lyrics {
-    display: block; max-width: 84vw; height: clamp(90px, 12vh, 140px); overflow: hidden; margin: 14px auto 0;
-    text-align: center; line-height: 20px; color: var(--text-sub); cursor: pointer;
-    -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
-    mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+    display: block; max-width: 84vw; height: 72px; overflow-y: auto; overflow-x: hidden;
+    margin: 16px auto 0; padding: 24px 0;
+    text-align: center; line-height: 24px; color: var(--text-sub); cursor: pointer;
+    overscroll-behavior: contain; touch-action: pan-x;
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
   }
   .stage__home-lyrics div { padding: 0 4px; font-size: clamp(13px, 1.6vh, 15px); text-align: center; white-space: normal; overflow-wrap: break-word; }
-  .stage__home-lyrics div.current { color: var(--text); font-weight: 600; }
+  .stage__home-lyrics div.current { color: #ffffff; font-weight: 700; transform: scale(1.04); }
   .stage__home-lyrics.is-empty { color: var(--text-faint); }
 
   /* 播放栏 */
   .playerbar {
-    bottom: 12px; width: calc(100% - 24px); height: 66px;
-    padding: 0 16px; gap: 14px; border-radius: 22px; z-index: 130;
+    bottom: 12px; width: calc(100% - 24px); height: 72px;
+    padding: 0 16px 14px; gap: 14px; border-radius: 22px; z-index: 130;
   }
   .playerbar__track { width: auto; flex: 1; min-width: 0; gap: 11px; }
   .playerbar__cover { width: 44px; height: 44px; border-radius: 12px; }
@@ -59,7 +62,15 @@
   .playerbar__artist { font-size: 12px; }
   .playerbar__controls { flex: 0 1 auto; }
   .playerbar__row { gap: 16px; }
-  .playerbar__progress { display: none; }
+  /* 移动端进度条：贴播放栏底部的一条细线 */
+  .playerbar__progress {
+    display: flex; position: absolute; left: 16px; right: 16px; bottom: 7px;
+    width: auto; max-width: none; gap: 0;
+  }
+  .playerbar__progress .slider { height: 3px; }
+  .playerbar__progress .slider::-webkit-slider-thumb { width: 10px; height: 10px; }
+  .playerbar__progress .slider::-moz-range-thumb { width: 10px; height: 10px; }
+  .playerbar__time { display: none; }
   .playerbar__volume { display: none; }
   .ctrlbtn { width: 36px; height: 36px; }
   .ctrlbtn--play { width: 48px; height: 48px; }

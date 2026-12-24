@@ -60,13 +60,11 @@ export function syncLyrics(lines, container, currentTime) {
 function centerLine(node, container) {
   const ch = container.clientHeight;
   if (ch <= 0) return;
-  let top = 0;
-  let cur = node;
-  while (cur && cur !== container) {
-    top += cur.offsetTop;
-    cur = cur.offsetParent;
-  }
-  const target = top - ch * 0.5 + node.offsetHeight / 2;
+  // 用视口坐标差值计算，避免容器未定位（static）时 offsetParent 链断裂
+  const nRect = node.getBoundingClientRect();
+  const cRect = container.getBoundingClientRect();
+  const delta = nRect.top - cRect.top;
+  const target = container.scrollTop + delta - (ch - nRect.height) / 2;
   const max = Math.max(0, container.scrollHeight - ch);
   container.scrollTop = Math.max(0, Math.min(target, max));
 }
