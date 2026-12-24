@@ -87,7 +87,7 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 .heartbtn.active .heartbtn__outline { opacity: 0; }
 
 /* 桌面歌词 */
-.stage__lyrics { width: min(560px, 92%); height: clamp(130px, 22vh, 170px); position: relative; margin: 0 auto; }
+.stage__lyrics { width: min(560px, 92%); height: clamp(150px, 24vh, 190px); position: relative; margin: 4px auto 0; }
 .stage__lyrics-scroll { height: 100%; overflow-y: auto; scroll-behavior: smooth; text-align: center; }
 .stage__lyrics-scroll div {
   padding: 7px 0; font-size: 15px; color: var(--text-faint); transition: color var(--dur), transform var(--dur);
