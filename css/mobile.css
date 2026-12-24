@@ -62,7 +62,7 @@
   .playerbar__title { flex: 0 1 auto; font-size: 13.5px; min-width: 0; }
   .playerbar__artist { flex: 0 1 auto; font-size: 12px; min-width: 0; }
   .playerbar__controls { flex: 0 0 auto; width: 100%; }
-  .playerbar__row { width: 100%; justify-content: center; gap: 9px; }
+  .playerbar__row { width: 100%; justify-content: center; gap: 18px; }
   /* 移动端进度条：贴播放栏底部的一条细线 */
   .playerbar__progress {
     display: flex; position: absolute; left: 16px; right: 16px; bottom: 7px;
@@ -73,8 +73,8 @@
   .playerbar__progress .slider::-moz-range-thumb { width: 10px; height: 10px; }
   .playerbar__time { display: none; }
   .playerbar__volume { display: none; }
-  .ctrlbtn { width: 34px; height: 34px; }
-  .ctrlbtn--play { width: 44px; height: 44px; }
+  .ctrlbtn { width: 36px; height: 36px; }
+  .ctrlbtn--play { width: 48px; height: 48px; }
 
   /* 全屏歌词舞台 */
   .fullstage {
@@ -131,9 +131,11 @@
   .sheet__list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 }
 
-/* 超小屏微调：只压缩字号与按钮间距，布局仍保持居中 */
+/* 超小屏微调：略收间距，布局仍保持居中 */
 @media (max-width: 380px) {
   .playerbar__title { font-size: 12.5px; }
   .playerbar__artist { font-size: 11px; }
-  .playerbar__row { gap: 6px; }
+  .playerbar__row { gap: 12px; }
+  .ctrlbtn { width: 34px; height: 34px; }
+  .ctrlbtn--play { width: 44px; height: 44px; }
 }
