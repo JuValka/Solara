@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/css/*",
+    "/js/*",
+    "/assets/*",
+    "/manifest.json",
+    "/favicon.ico",
+    "/login.html",
+    "/docs/*",
+    "/README.md"
+  ]
+}

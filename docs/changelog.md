@@ -2,6 +2,13 @@
 
 按时间倒序，只记录影响行为或架构的变更（样式微调不逐条列）。
 
+## 2026-12-24 · `_routes.json`：静态资源不再占用 Function 调用额度
+
+- 根中间件默认对所有请求生效，一次页面加载约 17 次 Function 调用（1 HTML + 4 CSS + 12 JS + 图标）；
+- 新增 `_routes.json`，把 `/css/*`、`/js/*`、`/assets/*`、`/manifest.json`、`/favicon.ico`、`/login.html`、`/docs/*`、`/README.md` 排除出 Functions；
+- `index.html`、`/api/*`、`/proxy`、自定义登录入口仍在门禁保护下；页面加载的调用数降到 1 次；
+- 免费额度为每天 10 万次且全账号共享（Pages Functions 与 Workers 合并计算），这次改动把可承受的页面加载量从约 5~6 千提到 8~10 万。
+
 ## 2026-12-24 · 结果落盘：能复用的一律复用，请求压到最小
 
 - 新增 `js/cache.js`：IndexedDB 持久缓存（不可用退 `localStorage`），跨刷新/跨会话生效；

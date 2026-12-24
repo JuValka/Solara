@@ -89,6 +89,8 @@ node server\proxy-server.js
 
 在仓库根目录执行 `npx wrangler pages deploy . --project-name solara`，详见 [`docs/deploy.md`](docs/deploy.md)。
 
+> **额度**：Workers 免费计划每天 10 万次 Function 调用、**全账号共享**（Pages Functions 也算），UTC 0 点重置。仓库根的 `_routes.json` 已把 `/css/*`、`/js/*`、`/assets/*` 等纯静态路径排除出 Functions，因此一次页面加载只计 1 次（否则约 17 次）。用量可在 Dashboard → Workers & Pages → 选中项目 → **Functions Metrics** 查看。
+
 ## 请求与缓存策略
 
 为避免共享公共接口被限流拖垮，前端与边缘各有一层节流：
@@ -113,6 +115,7 @@ Solara/
 ├── login.html                  # 登录页（内联样式，无外部依赖）
 ├── manifest.json               # PWA 清单
 ├── wrangler.toml               # Pages 配置（pages_build_output_dir / nodejs_compat）
+├── _routes.json                # Pages Functions 路由：静态资源排除，不占 Function 调用额度
 ├── assets/favicon.svg
 ├── css/
 │   ├── tokens.css              # 设计令牌

@@ -10,6 +10,26 @@
 
 > **最容易踩的坑**：只发了静态文件、没带 `functions/`。现象是页面正常但歌单/歌词拿不到、`/proxy` 返回 404。检查方式见第 6 节。
 
+### 请求计量与 `_routes.json`
+
+Workers 免费额度是**每天 10 万次**，且**全账号共享**（Pages Functions 与 Workers 一起算），UTC 0 点重置，超限报 `Error 1027`。详见 Cloudflare 文档 Limits / Pricing。
+
+根中间件 `functions/_middleware.ts` 默认对**所有**请求生效，包括每次页面加载时的 CSS/JS/图标，一次首页大约 17 次 Function 调用。仓库根的 `_routes.json` 已把这些纯静态路径排除，使它们不调用 Function、不计费：
+
+```json
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": ["/css/*", "/js/*", "/assets/*", "/manifest.json", "/favicon.ico", "/login.html", "/docs/*", "/README.md"]
+}
+```
+
+- `exclude` 优先级高于 `include`，被排除的路径直接由静态层返回，**也不再经过登录门禁**（这些文件本身不含数据，可接受）；
+- `index.html`、`/api/*`、`/proxy`、自定义登录入口仍走 Function，门禁行为不变；
+- 改了 `LOGIN_PATH` 不需要改这个文件（登录入口本身仍在 `include` 范围内）；
+- 效果：一次页面加载从约 17 次调用降到 1 次，同样的额度可支撑约 8~10 万次加载；
+- 之后新增纯静态目录（如 `/img/*`），记得补进 `exclude`。
+
 ## 2. 发布
 
 ### 方式 A：GitHub 仓库 + 自动部署（推荐）
