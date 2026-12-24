@@ -142,6 +142,7 @@ async function updateNowPlaying(song) {
     setCover(dom.barCover, null, "");
     if (dom.homeLyricScroll) dom.homeLyricScroll.innerHTML = "";
     if (dom.mobileLyricsEmpty) dom.mobileLyricsEmpty.style.display = "none";
+    _lyricsKey = null;
     if (_lyricRetryTimer) { clearTimeout(_lyricRetryTimer); _lyricRetryTimer = null; }
     return;
   }
@@ -155,6 +156,13 @@ async function updateNowPlaying(song) {
 
   dom.sourceChip.textContent = sourceLabel(song.source);
   dom.qualityLabel.textContent = qualityLabel(state.quality);
+
+  // 切歌第一时刻就清空旧歌词，不让上一首的歌词停留在任何一屏
+  const newKey = songKey(song);
+  if (_lyricsKey !== newKey) {
+    _lyricsKey = newKey;
+    clearLyrics("歌词加载中…");
+  }
 
   const fav = isFavorite(song);
   dom.favHeart.classList.toggle("active", fav);
@@ -171,8 +179,36 @@ async function updateNowPlaying(song) {
   loadLyrics(song);
 }
 
+let _lyricsKey = null;
+
+/** 清空三处歌词容器并显示占位文案（切歌时用，避免旧歌词残留） */
+function clearLyrics(placeholder) {
+  state.lyrics = [];
+  state.currentLyricIdx = -1;
+  if (dom.desktopLyricsScroll) dom.desktopLyricsScroll.innerHTML = "";
+  if (dom.mobileLyricsScroll) dom.mobileLyricsScroll.innerHTML = "";
+  if (dom.homeLyricScroll) {
+    dom.homeLyricScroll.innerHTML = "";
+    dom.homeLyricScroll.textContent = placeholder;
+    dom.homeLyricScroll.classList.add("is-empty");
+  }
+  if (dom.desktopLyricsEmpty) {
+    dom.desktopLyricsEmpty.textContent = placeholder;
+    dom.desktopLyricsEmpty.style.display = "flex";
+  }
+  if (dom.mobileLyricsEmpty) {
+    dom.mobileLyricsEmpty.textContent = placeholder;
+    dom.mobileLyricsEmpty.style.display = "block";
+  }
+}
+
 async function loadLyrics(song) {
   const myKey = songKey(song);
+  // 切歌后旧歌词立即清空，避免新歌歌词未到达前全屏/主页仍显示上一首
+  if (_lyricsKey !== myKey) {
+    _lyricsKey = myKey;
+    clearLyrics("歌词加载中…");
+  }
   const lyricText = await api.resolveLyric(song);
   // 期间已切歌：丢弃过期结果，避免旧歌词覆盖当前曲目
   if (state.currentSong && songKey(state.currentSong) !== myKey) return;
