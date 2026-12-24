@@ -409,3 +409,18 @@ export async function resolveCover(song) {
     return url;
   });
 }
+
+/**
+ * 清空进程内（内存）缓存。
+ * 清理本地缓存时必须一并调用，否则刚清完会被内存里的旧结果立刻填回去。
+ * 不重置上游冷却，避免清缓存变成对上游的连续重试。
+ */
+export function clearMemoryCache() {
+  _ttlCache.clear();
+  _inflight.clear();
+  urlCache.clear();
+  lyricCache.clear();
+  picCache.clear();
+  _lyricFail.clear();
+  _picFail.clear();
+}

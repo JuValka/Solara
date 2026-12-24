@@ -212,6 +212,20 @@ CREATE TABLE IF NOT EXISTS playback_store  (key TEXT PRIMARY KEY, value TEXT, up
 - 交互约定：歌名/歌手点击播放、条目空白选中断、封面悬浮显示播放三角、全屏歌词左右 30% 边带退出、中间 40% seek
 - `player.js` 对外：`play(song, {startTime, isRetry})`、`toggle()`、`next()`、`prev()`、`ended()`、`seek(t)`、`setVolume(v)`、`download(song, quality)`、`isLoading()`
 
+### 5.1 清理本地缓存（前端接口，无 UI 入口）
+
+```js
+// 两种写法等价，返回清理掉的条目条数
+await window.Solara.clearCache();          // { silent: true } 可不弹 Toast
+await window.__solaraCache.clear();        // 控制台调试入口
+```
+
+- 清理内容：IndexedDB（库 `solara-cache`）全部条目 + localStorage 里 `solara.c:` 前缀条目 + 进程内内存缓存（`_ttlCache`/`urlCache`/`lyricCache`/`picCache`/失败计数）。
+- **不动**应用状态：播放队列、当前曲目、音量、音质、搜索音源、收藏（`solara.h5.*`），也不打断正在播放的音频。
+- 不重置上游请求冷却，避免“清缓存”被当成连续重试触发限流。
+- UI 入口：点击左上角 **Solara** 图标或文字（移动端只有图标/文字是热区，不会整条误触）。
+- 查询缓存现状：`await window.__solaraCache.info()` → `{ backend, reason, entries, lsEntries }`。
+
 ## 6. 错误码与降级
 
 | 场景 | 表现 | 前端行为 |

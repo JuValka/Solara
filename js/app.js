@@ -10,6 +10,7 @@ import { parseLyricText, renderLyrics, syncLyrics, bindLyricSeek } from "./lyric
 import { songKey } from "./store.js";
 import * as cloud from "./cloud.js";
 import { ensureAuth } from "./auth.js";
+import { cacheClear, cacheInfo } from "./cache.js";
 import {
   SOURCE_OPTIONS, QUALITY_OPTIONS, RADAR_PLAYLISTS,
   sourceLabel, qualityLabel, normalizeQuality, normalizeSource,
@@ -19,6 +20,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const dom = {
   audio: $("audioPlayer"),
+  brand: $("brandTitle"),
 
   searchInput: $("searchInput"),
   searchClearBtn: $("searchClearBtn"),
@@ -757,6 +759,23 @@ function syncVolume() {
   dom.volumeSlider.style.setProperty("--fill", `${v * 100}%`);
 }
 
+/* ============ 本地缓存清理 ============ */
+/**
+ * 清理本地缓存（IndexedDB + localStorage 里的缓存条目 + 内存缓存）。
+ * 不影响：播放队列/音量/音质/收藏等应用状态，也不打断正在播放的音频。
+ * 对外接口：window.Solara.clearCache() / window.__solaraCache.clear()
+ * UI 入口：点击左上角 Solara Logo。
+ */
+async function clearLocalCache({ silent = false } = {}) {
+  let before = { entries: 0, lsEntries: 0 };
+  try { before = await cacheInfo(); } catch (_) { /* ignore */ }
+  try { await cacheClear(); } catch (_) { /* ignore */ }
+  try { api.clearMemoryCache(); } catch (_) { /* ignore */ }
+  const total = Math.max(0, before.entries || 0) + Math.max(0, before.lsEntries || 0);
+  if (!silent) toast(total ? `本地缓存已清理（${total} 条）` : "本地缓存已是空的", "success");
+  return total;
+}
+
 /* ============ 事件绑定 ============ */
 function bindEvents() {
   // 搜索（桌面顶栏输入框 + 移动端搜索页输入框，共用同一套逻辑）
@@ -923,6 +942,23 @@ function bindEvents() {
 function init() {
   // 服务端已门禁；这里再核对会话，未登录则跳转登录入口
   ensureAuth();
+
+  // 左上角 Logo：点击清理本地缓存（无独立 UI 入口）；同时把接口挂到 window 上
+  if (dom.brand) {
+    dom.brand.setAttribute("title", "点击左侧图标清除本地缓存");
+    // 只给图标与文字加热区：移动端 brand 容器会横向铺满，整块点击容易误触
+    dom.brand.querySelectorAll(".topbar__logo, .topbar__name").forEach((el) => {
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.addEventListener("click", () => { clearLocalCache(); });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clearLocalCache(); }
+      });
+    });
+  }
+  const expose = { clearCache: clearLocalCache, cacheInfo };
+  window.Solara = Object.assign(window.Solara || {}, expose);
+  if (window.__solaraCache) window.__solaraCache.clear = clearLocalCache;
 
   dom.sourceLabel.textContent = sourceLabel(state.searchSource);
   dom.qualityLabel.textContent = qualityLabel(state.quality);
