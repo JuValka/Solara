@@ -89,21 +89,6 @@ node server\proxy-server.js
 
 在仓库根目录执行 `npx wrangler pages deploy . --project-name solara`，详见 [`docs/deploy.md`](docs/deploy.md)。
 
-### 方式三：部署到 Cloudflare Workers（与 Pages 共存）
-
-同一份代码两种部署形态，`functions/` 里的逻辑全部复用，只是入口不同：
-
-```bash
-npx wrangler deploy -c wrangler.worker.toml   # 发布到 Workers
-npx wrangler dev    -c wrangler.worker.toml   # 本地调试 Workers（默认 8787 端口被占时用 --port）
-```
-
-- `worker.ts` 是所有 Workers 请求的唯一入口：按路径把 `/proxy` 交给 `functions/proxy.ts`、`/api/storage` 交给 `functions/api/storage.ts`、`/api/auth/*` 与登录入口交给 `guard()`，其余走静态资源绑定 `ASSETS`；
-- 门禁逻辑抽成了 `functions/_middleware.ts` 的 `guard(request, env, next)`，Pages 用 `onRequest` 包一层，Workers 直接调用，两侧行为完全一致；
-- 绑定与变量和 Pages 相同（`AUTH_KV`、`DB`、`HYPERDRIVE`、`LOGIN_PASSWORD` 等），差异只在 Dashboard 里选 Pages 项目还是 Workers 项目；
-- 注意 Workers 免费计划是 **10 万请求/天**（仅动态请求计入，静态资源不计），Pages Functions 是 100 万，自用足够；
-- 两套可以并行跑：Pages 域名和 Workers 域名各自独立，互不影响。
-
 ## 请求与缓存策略
 
 为避免共享公共接口被限流拖垮，前端与边缘各有一层节流：
@@ -127,9 +112,7 @@ Solara/
 ├── index.html                  # 主应用
 ├── login.html                  # 登录页（内联样式，无外部依赖）
 ├── manifest.json               # PWA 清单
-├── worker.ts                   # Cloudflare Workers 入口（Pages 部署不用）
 ├── wrangler.toml               # Pages 配置（pages_build_output_dir / nodejs_compat）
-├── wrangler.worker.toml        # Workers 配置（main + 静态资源 ASSETS + 可选绑定）
 ├── assets/favicon.svg
 ├── css/
 │   ├── tokens.css              # 设计令牌

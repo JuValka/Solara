@@ -36,27 +36,6 @@ npx wrangler pages deploy . --project-name solara --branch main
 - 想用自定义域名：项目 → Custom domains → 添加域名，按提示在 DNS 里加 CNAME 到 `<project>.pages.dev`。
 - 更新后浏览器仍拿到旧脚本时，是边缘/CDN 缓存了静态资源；强刷一次（Ctrl+F5）或等缓存过期即可，`/js/*` 本身没有版本号参数。
 
-### 方式 C：Cloudflare Workers（可替代 Pages，也可并存）
-
-同一份代码，`functions/` 的实现全复用，差别只在入口与配置：
-
-```bash
-npx wrangler deploy -c wrangler.worker.toml
-npx wrangler dev -c wrangler.worker.toml       # 本地调试（端口冲突时加 --port 8788）
-```
-
-| 项 | Pages | Workers |
-| --- | --- | --- |
-| 入口 | `functions/_middleware.ts` + 约定路由 | `worker.ts` 单一 `fetch` |
-| 静态资源 | 自动（产物目录） | `[assets] binding = "ASSETS"` |
-| 门禁逻辑 | `onRequest` → `guard()` | 直接调用 `guard()` |
-| 绑定/变量 | Dashboard → Pages → Functions | Dashboard → Workers → Settings；或写在 `wrangler.worker.toml` |
-| 免费额度 | 100 万动态请求/天 | 10 万动态请求/天（静态资源不计） |
-
-- `/proxy`、`/api/storage`、`/api/auth/*`、登录入口、静态文件的路由表在 `worker.ts` 里显式列出，与 Pages 一致；新增接口时两边都要加一行。
-- 静态资源默认排除 `worker.ts`、`wrangler*.toml`、`functions/**`、`server/**`、`docs/**`；Pages 侧用 `.assetsignore` 排除同类源码文件。
-- Workers 与 Pages 可以同时存在：各用各的域名，变量和绑定分别配置。
-
 ## 3. 环境变量与绑定
 
 在 Pages 项目 → Settings → Variables and Secrets 里配置（改完需要重新部署一次才生效）。
