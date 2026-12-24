@@ -54,11 +54,15 @@ async function request(type, params, fallback) {
       try {
         const resp = await fetch(url.toString(), { headers: { Accept: "application/json" } });
         const text = await resp.text();
+        const first = text.trim()[0] || "";
+        const isJson = first === "{" || first === "[";
         if (resp.ok) {
-          if (!text) return fallback;
+          // 代理未部署 / 被重定向（返回 HTML 登录页等）时不是 JSON：
+          // 立即放弃代理，交给直连兜底，避免在无意义的重试里长时间卡住
+          if (!isJson) break;
           return JSON.parse(text);
         }
-        // 仅限流/网关错误重试；其余 4xx 直接降级
+        // 4xx（含代理缺失的 404 / 405）不重试，直接降级
         const limited = RETRYABLE.has(resp.status) || /1015|Too Many Requests/i.test(text);
         if (!limited) break;
         // 上游是 Cloudflare 限流：优先按 retry_after 全局冷却，避免并发请求继续撞墙
@@ -70,7 +74,7 @@ async function request(type, params, fallback) {
         if (attempt < BACKOFF.length) await sleep(BACKOFF[attempt]);
       }
     }
-    console.warn(`[API] ${type} 最终未获取到数据，按默认空态处理`);
+    console.warn(`[API] ${type} 未从代理取到数据，转直连兜底`);
     return fallback;
   });
 }
