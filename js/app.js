@@ -767,14 +767,17 @@ function bindEvents() {
     if (e.key === "Escape" && !dom.fullstage.hidden) closeFullstage();
   });
 
-  // 全屏歌词：左右各 20% 边带点击退出；中间歌词区点击保持 seek，头部按钮不退出
+  // 全屏歌词：左右各 30% 边带点击退出（捕获阶段拦截，避免同时触发歌词 seek）；中间 40% 保持 seek，头部按钮不退出
   dom.fullstage.addEventListener("click", (e) => {
     if (e.target.closest(".fullstage__head")) return;
-    if (e.target.closest("div[data-time]")) return;
     const rect = dom.fullstage.getBoundingClientRect();
     const ratio = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
-    if (ratio < 0.2 || ratio > 0.8) closeFullstage();
-  });
+    if (ratio <= 0.3 || ratio >= 0.7) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFullstage();
+    }
+  }, true);
 
   // 歌词点击 seek（桌面 / 全屏）
   bindLyricSeek(dom.desktopLyricsScroll, (t) => player.seek(t));
