@@ -10,19 +10,24 @@
  *
  * 行为：
  *  - 已设置密码：未携带有效 Cookie 的请求一律 302 到登录入口；
- *    登录入口返回 login.html；登录失败 10 秒内超过 10 次 → 封禁 10 分钟。
- *  - 封禁键包含「密码 + 登录入口 + IP」的指纹，
+ *    登录入口返回 login.html。
+ *  - 防爆破：按「设备（solara_did Cookie，缺失时用 IP 代）+ 客户端 IP」两个维度统计**连续失败**，
+ *    连续失败超过 10 次即禁止该设备 / 该 IP 再登录 10 分钟；成功登录清零，
+ *    距上次失败超过 1 小时自动重新计数。
+ *  - 封禁键包含「密码 + 登录入口」派生指纹，
  *    因此修改密码或更换登录入口路径会自动解除封禁。
  */
 
 const DEFAULT_LOGIN_PATH = "/login";
 const COOKIE_NAME = "solara_auth";
+const DEVICE_COOKIE = "solara_did";            // 设备标识（HttpOnly，1 年）
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 天
-const FAIL_WINDOW = 10 * 1000;                    // 10 秒
-const FAIL_LIMIT = 10;                            // 超过 10 次
-const BLOCK_TIME = 10 * 60 * 1000;                // 封禁 10 分钟
+const DEVICE_MAX_AGE = 365 * 24 * 60 * 60;        // 设备标识保留 1 年
+const RESET_AFTER = 60 * 60 * 1000;               // 连续失败空档 > 1 小时则重新计数
+const FAIL_LIMIT = 10;                            // 连续失败超过 10 次
+const BLOCK_TIME = 10 * 60 * 1000;                // 之后禁止登录 10 分钟
 
-interface RateRecord { count: number; start: number; blockedUntil: number }
+interface RateRecord { count: number; lastFail: number; blockedUntil: number }
 
 const memStore = new Map<string, RateRecord>();
 
@@ -104,9 +109,54 @@ async function buildCookie(password: string, env: any, url: URL): Promise<string
   return `${COOKIE_NAME}=${stamp}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_MAX_AGE / 1000)}${secure}`;
 }
 
-async function rateKey(password: string, loginPath: string, ip: string): Promise<string> {
-  const fp = await sha256Hex(`${password}\u0000${loginPath}\u0000${ip}`);
-  return `rl:${fp.slice(0, 32)}`;
+/** 读取设备标识（Cookie）；缺失时返回空串，由调用方生成新值 */
+function deviceIdOf(request: Request): string {
+  const raw = request.headers.get("Cookie") || "";
+  for (const part of raw.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === DEVICE_COOKIE) return rest.join("=");
+  }
+  return "";
+}
+
+function ipOf(request: Request): string {
+  return request.headers.get("CF-Connecting-IP")
+    || (request.headers.get("X-Forwarded-For") || "").split(",")[0].trim()
+    || "unknown";
+}
+
+function newDeviceId(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function deviceCookie(id: string, url: URL): string {
+  const secure = url.protocol === "https:" ? "; Secure" : "";
+  return `${DEVICE_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DEVICE_MAX_AGE}${secure}`;
+}
+
+/** 本次新分配了设备标识时，把 Cookie 补到响应上 */
+function withDeviceCookie(res: Response, id: string, isNew: boolean, url: URL): Response {
+  if (!isNew) return res;
+  const headers = new Headers(res.headers);
+  headers.append("Set-Cookie", deviceCookie(id, url));
+  return new Response(res.body, { status: res.status, headers });
+}
+
+/**
+ * 设备维度 + IP 维度两个限流键：任一维度超限即禁止登录。
+ * 没有设备 Cookie 时（例如刻意清 Cookie 重试），设备维度直接退化为 IP 维度。
+ */
+async function rateKeys(password: string, loginPath: string, request: Request) {
+  const ip = ipOf(request);
+  let device = deviceIdOf(request);
+  const isNew = !device;
+  if (!device) device = newDeviceId();
+  const prefix = `${password}\u0000${loginPath}\u0000`;
+  const ipKey = `rl:i:${(await sha256Hex(prefix + ip)).slice(0, 32)}`;
+  const deviceKey = `rl:d:${(await sha256Hex(prefix + device)).slice(0, 32)}`;
+  return { keys: isNew ? [ipKey] : [deviceKey, ipKey], deviceId: device, isNew };
 }
 
 async function rateGet(env: any, key: string): Promise<RateRecord | null> {
@@ -121,7 +171,7 @@ async function rateSet(env: any, key: string, rec: RateRecord): Promise<void> {
   const kv = env?.AUTH_KV;
   if (kv && typeof kv.put === "function") {
     try {
-      await kv.put(key, JSON.stringify(rec), { expirationTtl: 700 });
+      await kv.put(key, JSON.stringify(rec), { expirationTtl: 7200 });
       return;
     } catch { /* 降级内存 */ }
   }
@@ -137,21 +187,32 @@ async function rateClear(env: any, key: string): Promise<void> {
   memStore.delete(key);
 }
 
-function blockedResponse(rec: RateRecord): Response {
-  const left = Math.max(1, Math.ceil((rec.blockedUntil - Date.now()) / 1000));
+/** 任一维度处于封禁时，返回剩余秒数（0 表示可继续尝试） */
+async function blockedSeconds(env: any, keys: string[]): Promise<number> {
+  let left = 0;
+  for (const key of keys) {
+    const rec = await rateGet(env, key);
+    if (rec && rec.blockedUntil > Date.now()) {
+      left = Math.max(left, Math.ceil((rec.blockedUntil - Date.now()) / 1000));
+    }
+  }
+  return left;
+}
+
+function blockedResponse(seconds: number): Response {
   return json(
-    { ok: false, error: "blocked", retry_after: left },
+    { ok: false, error: "blocked", retry_after: seconds },
     429,
-    { "Retry-After": String(left) },
+    { "Retry-After": String(seconds) },
   );
 }
 
 async function handleLogin(request: Request, env: any, password: string, loginPath: string): Promise<Response> {
-  const ip = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown";
-  const key = await rateKey(password, loginPath, ip);
+  const url = new URL(request.url);
+  const { keys, deviceId, isNew } = await rateKeys(password, loginPath, request);
 
-  const rec = await rateGet(env, key);
-  if (rec && rec.blockedUntil > Date.now()) return blockedResponse(rec);
+  const left = await blockedSeconds(env, keys);
+  if (left > 0) return withDeviceCookie(blockedResponse(left), deviceId, isNew, url);
 
   let input = "";
   try {
@@ -160,29 +221,29 @@ async function handleLogin(request: Request, env: any, password: string, loginPa
   } catch { input = ""; }
 
   if (input && safeEqual(input, password)) {
-    await rateClear(env, key);
-    return json({ ok: true }, 200, { "Set-Cookie": await buildCookie(password, env, new URL(request.url)) });
+    for (const key of keys) await rateClear(env, key);
+    const ok = json({ ok: true }, 200, { "Set-Cookie": await buildCookie(password, env, url) });
+    return withDeviceCookie(ok, deviceId, isNew, url);
   }
 
+  // 连续失败计数：成功登录即清零；距上次失败超过 RESET_AFTER 视为断档，从 1 重新计
   const now = Date.now();
-  let count = 1;
-  let start = now;
-  if (rec && now - rec.start <= FAIL_WINDOW) {
-    count = rec.count + 1;
-    start = rec.start;
+  let attempts = 0;
+  let blockUntil = 0;
+  for (const key of keys) {
+    const rec = await rateGet(env, key);
+    const count = rec && now - rec.lastFail <= RESET_AFTER ? rec.count + 1 : 1;
+    const nextBlock = count > FAIL_LIMIT ? now + BLOCK_TIME : 0;
+    await rateSet(env, key, { count, lastFail: now, blockedUntil: nextBlock });
+    attempts = Math.max(attempts, count);
+    blockUntil = Math.max(blockUntil, nextBlock);
   }
-  const blockedUntil = count > FAIL_LIMIT ? now + BLOCK_TIME : 0;
-  const next: RateRecord = { count, start, blockedUntil };
-  await rateSet(env, key, next);
 
-  if (blockedUntil) {
-    return json(
-      { ok: false, error: "blocked", retry_after: Math.ceil(BLOCK_TIME / 1000) },
-      429,
-      { "Retry-After": String(Math.ceil(BLOCK_TIME / 1000)) },
-    );
+  if (blockUntil) {
+    const secs = Math.max(1, Math.ceil((blockUntil - now) / 1000));
+    return withDeviceCookie(blockedResponse(secs), deviceId, isNew, url);
   }
-  return json({ ok: false, error: "invalid", attempts: count }, 401);
+  return withDeviceCookie(json({ ok: false, error: "invalid", attempts }, 401), deviceId, isNew, url);
 }
 
 export const onRequest = async (context: any): Promise<Response> => {
@@ -220,13 +281,13 @@ export const onRequest = async (context: any): Promise<Response> => {
   // 登录入口：渲染 login.html（支持任意自定义路径）
   if (path === loginPath) {
     const asset = await env.ASSETS.fetch(new URL("/login.html", url.origin));
-    return new Response(asset.body, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
+    const headers = new Headers({
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
     });
+    // 先给浏览器种下设备标识，后续失败计数才能落到「这台设备」上
+    if (!deviceIdOf(request)) headers.append("Set-Cookie", deviceCookie(newDeviceId(), url));
+    return new Response(asset.body, { status: 200, headers });
   }
 
   if (await verifySession(request, password, env)) return context.next();

@@ -65,7 +65,8 @@ npx wrangler pages deploy . --project-name solara --branch main
 - 未登录访问任意页面 → `302` 到 `LOGIN_PATH?next=<原路径>`；
 - 登录页 `POST /api/auth/login`，口令正确返回 `{ ok: true }` 并下发 Cookie；错误返回 `401`；
 - Cookie：`solara_auth`，`HttpOnly; SameSite=Lax; Path=/`，https 下带 `Secure`，有效期 30 天；
-- 防爆破：同一 `密码 + 入口 + IP` 组合，10 秒内失败超过 10 次 → 封禁 10 分钟（`429` + `Retry-After`）；
+- 设备标识：首次访问登录页或登录接口时下发 `solara_did`（`HttpOnly; SameSite=Lax; Path=/`，1 年），用于把失败次数绑定到这台设备；
+- 防爆破：按「设备（`solara_did`，缺失时退化为 IP）+ 客户端 IP」两个维度统计**连续失败**，连续失败超过 10 次 → 禁止该设备/该 IP 登录 10 分钟（`429` + `Retry-After`）；登录成功即清零，距上次失败超过 1 小时自动重新计数；
 - **改密码或改登录入口会自动解封**（限流键由密码与入口派生），忘记入口时在 Dashboard 改变量即可；
 - 登出：`GET /api/auth/logout` 清 Cookie 并 `302` 回首页（登录页）；
 - 前端 `js/auth.js` 额外调 `GET /api/auth/session` 做一次兜底校验，返回 `{ required, path, authed }`。

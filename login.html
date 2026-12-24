@@ -158,11 +158,12 @@
             if (r.resp.status === 429) {
               var sec = Number(r.data && r.data.retry_after) || 600;
               var min = Math.max(1, Math.ceil(sec / 60));
-              setMsg("尝试过于频繁，已临时封禁，请 " + min + " 分钟后再试。");
+              setMsg("该设备连续输错次数过多，已暂停登录，请 " + min + " 分钟后重试。");
               return;
             }
             var left = r.data && typeof r.data.attempts === "number" ? r.data.attempts : 0;
-            setMsg("口令不正确" + (left ? "（第 " + left + " 次）" : "") + "，请重新输入。");
+            var rest = left > 0 ? "（连续第 " + left + " 次，超过 10 次将暂停登录）" : "";
+            setMsg("口令不正确" + rest + "，请重新输入。");
             pwd.select();
           })
           .catch(function () {

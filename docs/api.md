@@ -173,8 +173,11 @@ resolveCover(song)                          // → 封面 URL 或 ""
 
 - Cookie：`solara_auth=<stamp>.<HMAC>`，`HttpOnly; SameSite=Lax; Path=/; Max-Age=30d`，https 下带 `Secure`；
 - 签名密钥派生：`LOGIN_PASSWORD + "|" + (LOGIN_SECRET || "solara-auth-v1")`，改密码/改密钥后旧 Cookie 自动失效；
-- 限流键：`sha256(password \0 loginPath \0 ip)` 前 32 位；10 秒内失败 >10 次 → 封禁 10 分钟；改密码或改 `LOGIN_PATH` 即解封；
-- 存储：优先 `AUTH_KV`（`expirationTtl: 700`），未绑定时退化为进程内存（`>2000` 条清空）。
+- 设备 Cookie：`solara_did`（随机 16 字节 hex，`HttpOnly; SameSite=Lax; Path=/; Max-Age=1y`），首次访问登录页或登录接口时下发；
+- 限流键：`rl:d:sha256(password \0 loginPath \0 device)` 与 `rl:i:sha256(password \0 loginPath \0 ip)`（各取前 32 位）；无设备 Cookie 时只统计 IP 维度；
+- 封禁规则：任一维度**连续失败** >10 次 → 禁止登录 10 分钟（`429` + `Retry-After`）；成功登录清零两个维度；距上次失败超过 1 小时视为断档、从 1 重新计数；封禁到期后计数保留，再失败即刻重新封禁；
+- 改密码或改 `LOGIN_PATH` 即解封（键由二者派生）；
+- 存储：优先 `AUTH_KV`（`expirationTtl: 7200`），未绑定时退化为进程内存（`>2000` 条清空）。
 
 ## 4. `/api/storage` 收藏存储（可选）
 
