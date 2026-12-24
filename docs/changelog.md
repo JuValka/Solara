@@ -2,6 +2,14 @@
 
 按时间倒序，只记录影响行为或架构的变更（样式微调不逐条列）。
 
+## 2026-12-24 · 同时支持 Pages 与 Workers 部署
+
+- 门禁逻辑从 `functions/_middleware.ts` 的 `onRequest` 抽成与部署形态无关的 `guard(request, env, next)`；Pages 用一层薄包装继续走约定式路由；
+- 新增 `worker.ts` 作为 Workers 单一入口，按路径把 `/proxy`、`/api/storage`、`/api/auth/*`、静态资源分流到同一批 `functions/` 实现；
+- 新增 `wrangler.worker.toml`（`main` + `[assets] binding=ASSETS` + 排除源码目录 + 可选 KV/D1/Hyperdrive 占位），Pages 继续用 `wrangler.toml`，两套可并存；
+- 新增 `.assetsignore`，Pages 侧不把 `worker.ts` / `wrangler*.toml` 当静态资源发布；
+- 冒烟验证（Node 类型剥离 + 模拟 `ASSETS`）：门禁 302 / 登录页下发 `solara_did` / 连续 10 次错后 429 / 公开模式 `/proxy` 200 且有歌词 / 未知 types 返回 `{}` / 缺失文件 404 均与 Pages 一致。
+
 ## 2026-12-24 · 结果落盘：能复用的一律复用，请求压到最小
 
 - 新增 `js/cache.js`：IndexedDB 持久缓存（不可用退 `localStorage`），跨刷新/跨会话生效；

@@ -1,0 +1,4 @@
+# Cloudflare Pages 静态资源排除：不要把 Worker 入口与配置文件当资源发布
+worker.ts
+wrangler.toml
+wrangler.worker.toml

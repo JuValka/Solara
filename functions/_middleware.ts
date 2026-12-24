@@ -246,8 +246,15 @@ async function handleLogin(request: Request, env: any, password: string, loginPa
   return withDeviceCookie(json({ ok: false, error: "invalid", attempts }, 401), deviceId, isNew, url);
 }
 
-export const onRequest = async (context: any): Promise<Response> => {
-  const { request, env } = context;
+/**
+ * 门禁核心：与部署形态无关，Pages 与 Workers 共用同一份逻辑。
+ * next 由调用方提供（Pages 里是 context.next()，Workers 里是自行分流的 fetch）。
+ */
+export async function guard(
+  request: Request,
+  env: any,
+  next: () => Promise<Response>,
+): Promise<Response> {
   const password = String(env?.LOGIN_PASSWORD ?? "").trim();
   const loginPath = normalizePath(env?.LOGIN_PATH);
 
@@ -261,7 +268,7 @@ export const onRequest = async (context: any): Promise<Response> => {
   }
 
   // 未设置密码 = 公开访问
-  if (!password) return context.next();
+  if (!password) return next();
 
   if (path === "/api/auth/login") {
     if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -290,10 +297,15 @@ export const onRequest = async (context: any): Promise<Response> => {
     return new Response(asset.body, { status: 200, headers });
   }
 
-  if (await verifySession(request, password, env)) return context.next();
+  if (await verifySession(request, password, env)) return next();
 
   // 未登录：跳转登录入口，并带上原始目标
-  const next = `${path}${url.search}`;
-  const target = `${loginPath}?next=${encodeURIComponent(next)}`;
+  const rest = `${path}${url.search}`;
+  const target = `${loginPath}?next=${encodeURIComponent(rest)}`;
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
-};
+}
+
+/** Cloudflare Pages 入口（functions/_middleware.ts 约定） */
+export const onRequest = async (context: any): Promise<Response> =>
+  guard(context.request, context.env, () => context.next());
+
