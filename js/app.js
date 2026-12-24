@@ -943,13 +943,13 @@ function init() {
   // 服务端已门禁；这里再核对会话，未登录则跳转登录入口
   ensureAuth();
 
-  // 左上角 Logo：双击清理本地缓存（单击无动作，第一次点击给提示）；接口同时挂到 window
+  // 左上角 Logo 图标：双击清理本地缓存（点文字不清理，单击只提示，第二次点击才执行）
   if (dom.brand) {
     dom.brand.setAttribute("title", "双击左上角图标清除本地缓存");
     let _lastTap = 0;
-    // 直接绑在 brand 容器上（捕获阶段）：点图标、文字或中间的 svg 都能命中，
-    // 不依赖子元素热区，移动端也不会因为容器铺满而失效。
-    const onBrandClick = () => {
+    // 绑在图标 span 上（捕获阶段）：svg/path 的点击会冒泡到 span，命中稳定。
+    const logoSpan = dom.brand.querySelector(".topbar__logo");
+    const onLogoTap = () => {
       const now = Date.now();
       if (now - _lastTap < 500) {
         _lastTap = 0;
@@ -959,10 +959,15 @@ function init() {
         toast("再点一次即可清除本地缓存", "info");
       }
     };
-    dom.brand.addEventListener("click", onBrandClick, true);
-    dom.brand.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clearLocalCache(); }
-    });
+    if (logoSpan) {
+      logoSpan.setAttribute("role", "button");
+      logoSpan.setAttribute("tabindex", "0");
+      logoSpan.setAttribute("aria-label", "双击清除本地缓存");
+      logoSpan.addEventListener("click", onLogoTap, true);
+      logoSpan.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clearLocalCache(); }
+      });
+    }
   }
   const expose = { clearCache: clearLocalCache, cacheInfo, build: "2026-12-24.3" };
   window.Solara = Object.assign(window.Solara || {}, expose);

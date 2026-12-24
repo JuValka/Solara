@@ -15,10 +15,9 @@
 .topbar__brand {
   display: flex; align-items: center; gap: 10px; min-width: 180px;
 }
-/* 只有图标与文字可点击（移动端 .topbar__brand 会横向拉伸，不能整块做成热区） */
-.topbar__logo, .topbar__name { cursor: pointer; user-select: none; }
-.topbar__logo { transition: transform .15s ease; }
-.topbar__brand:active .topbar__logo { transform: scale(.94); }
+/* 只有图标可点击（双击清缓存）；Solara 文字不做热区 */
+.topbar__logo { cursor: pointer; user-select: none; transition: transform .15s ease; }
+.topbar__name { user-select: none; }
 .topbar__logo {
   width: 36px; height: 36px; border-radius: 12px;
   display: inline-flex; align-items: center; justify-content: center;
