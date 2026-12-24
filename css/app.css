@@ -99,6 +99,35 @@ body.is-playing .stage__cover { transform: scale(1.015); }
 /* 移动端主页多行歌词预览（桌面端隐藏，移动端在样式表中开启） */
 .stage__home-lyrics { display: none; }
 
+/* 全屏歌词舞台：移动端样式在 mobile.css 中定义；桌面端在此定义并覆盖整页 */
+.fullstage { display: none; }
+@media (min-width: 1024px) {
+  .fullstage:not([hidden]) {
+    position: fixed; inset: 0; z-index: 120;
+    display: flex; flex-direction: column;
+    padding: 24px 48px 28px;
+    background: linear-gradient(180deg, rgba(20,26,32,.72), rgba(10,13,16,.92));
+    backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+  }
+  .fullstage__head { display: flex; align-items: center; gap: 12px; height: 56px; flex: none; }
+  .fullstage__head-text { flex: 1; min-width: 0; }
+  .fullstage__title { font-size: 18px; font-weight: 600; color: #f2f5f8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fullstage__artist { font-size: 13px; color: rgba(235,240,245,.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fullstage__lyrics { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  .fullstage__lyrics-scroll { height: 100%; overflow-y: auto; scroll-behavior: smooth; text-align: center; padding: 0 8%; }
+  .fullstage__lyrics-scroll div {
+    padding: 9px 0; font-size: 19px; line-height: 1.45; color: rgba(235,240,245,.42);
+    text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word;
+    transition: color var(--dur), opacity var(--dur), transform var(--dur);
+  }
+  .fullstage__lyrics-scroll div.current { color: #ffffff; font-weight: 700; transform: scale(1.03); }
+  .fullstage__lyrics-empty {
+    position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+    text-align: center; color: rgba(235,240,245,.38); font-size: 14px; pointer-events: none;
+  }
+  .fullstage__lyrics-empty[hidden] { display: none; }
+}
+
 /* 右侧栏 */
 .rail {
   width: clamp(280px, 24vw, 340px); flex: none;

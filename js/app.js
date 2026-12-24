@@ -593,7 +593,11 @@ function toggleQueuePanel() {
   const shown = getComputedStyle(dom.rail).display !== "none";
   dom.rail.style.display = shown ? "none" : "flex";
 }
-function openFullstage() { dom.fullstage.hidden = false; }
+function openFullstage() {
+  dom.fullstage.hidden = false;
+  // 打开瞬间按当前播放时间定位歌词，避免沿用上次遗留的滚动位置
+  if (state.lyrics.length) syncLyrics(state.lyrics, dom.mobileLyricsScroll, dom.audio.currentTime || 0);
+}
 function closeFullstage() { dom.fullstage.hidden = true; }
 
 function switchTab(tab) {
@@ -754,10 +758,14 @@ function bindEvents() {
     player.setVolume(state.volume > 0 ? 0 : 0.8);
   };
 
-  // 全屏歌词（移动端）
+  // 全屏歌词（桌面 / 移动端共用）
   dom.lyricsBadge.onclick = openFullstage;
   if (dom.coverWrap) dom.coverWrap.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
   if (dom.homeLyricScroll) dom.homeLyricScroll.onclick = () => { if (window.innerWidth < 1024) openFullstage(); };
+  // Esc 关闭全屏歌词
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !dom.fullstage.hidden) closeFullstage();
+  });
 
   // 全屏歌词：左右各 20% 边带点击退出；中间歌词区点击保持 seek，头部按钮不退出
   dom.fullstage.addEventListener("click", (e) => {
