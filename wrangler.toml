@@ -5,3 +5,9 @@ pages_build_output_dir = "."
 # D1 与本地存储路径不依赖该标志。
 compatibility_date = "2026-12-22"
 compatibility_flags = ["nodejs_compat"]
+
+# 可选登录门禁（在 Pages 项目 → 设置 → 变量 中配置，运行时生效）
+# LOGIN_PASSWORD  登录密码；留空 = 公开访问，不拦截
+# LOGIN_PATH      登录入口路径，默认 /login（可设为 /xxx 等任意单段路径）
+# LOGIN_SECRET    可选，Cookie 签名附加密钥
+# AUTH_KV         可选，KV 命名空间绑定名：跨节点持久化登录失败计数与封禁

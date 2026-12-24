@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Solara · 登录</title>
+  <style>
+    :root {
+      --bg: #0e1115;
+      --text: #f2f5f8;
+      --text-sub: rgba(235, 240, 245, 0.62);
+      --text-faint: rgba(235, 240, 245, 0.38);
+      --glass: rgba(255, 255, 255, 0.08);
+      --glass-strong: rgba(28, 33, 40, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --accent: #22b07d;
+      --danger: #e5534b;
+      --r-lg: 24px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .aurora { position: fixed; inset: 0; overflow: hidden; z-index: 0; }
+    .blob { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; filter: blur(80px); opacity: .52; }
+    .blob-a { top: -18%; left: -12%; background: radial-gradient(circle at 30% 30%, rgba(34,176,125,.55), transparent 62%); }
+    .blob-b { bottom: -22%; right: -10%; background: radial-gradient(circle at 60% 60%, rgba(70,120,220,.45), transparent 62%); }
+    .vignette { position: absolute; inset: 0; background: radial-gradient(120% 120% at 50% 20%, transparent 40%, rgba(0,0,0,.4) 100%); }
+
+    .card {
+      position: relative; z-index: 1;
+      width: min(380px, 100%);
+      padding: 28px 26px 24px;
+      border-radius: var(--r-lg);
+      background: var(--glass-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+      animation: in .32s cubic-bezier(.22,.9,.3,1);
+    }
+    @keyframes in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--glass); border: 1px solid var(--glass-border); color: var(--accent);
+    }
+    .logo svg { width: 21px; height: 21px; }
+    .brand h1 { font-size: 19px; font-weight: 700; letter-spacing: .3px; }
+    .sub { font-size: 13px; color: var(--text-sub); margin-bottom: 18px; }
+
+    .field { position: relative; margin-bottom: 14px; }
+    .field input {
+      width: 100%; height: 46px; padding: 0 14px;
+      border-radius: 14px; border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,.06); color: var(--text);
+      font-size: 15px; outline: none;
+      transition: border-color .2s, background .2s;
+    }
+    .field input::placeholder { color: var(--text-faint); }
+    .field input:focus { border-color: rgba(34,176,125,.6); background: rgba(255,255,255,.1); }
+
+    .btn {
+      width: 100%; height: 46px; border: 0; border-radius: 14px;
+      background: var(--accent); color: #fff; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: transform .16s, opacity .2s;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+    .msg { min-height: 20px; margin-top: 12px; font-size: 13px; line-height: 1.5; color: var(--danger); }
+    .msg.ok { color: var(--accent); }
+    .hint { margin-top: 14px; font-size: 12px; color: var(--text-faint); }
+    @media (max-width: 420px) { .card { padding: 24px 20px 20px; } }
+  </style>
+</head>
+<body>
+  <div class="aurora" aria-hidden="true">
+    <div class="blob blob-a"></div>
+    <div class="blob blob-b"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <form class="card" id="loginForm" autocomplete="on">
+    <div class="brand">
+      <span class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>
+        </svg>
+      </span>
+      <h1>Solara</h1>
+    </div>
+    <div class="sub">该站点已开启访问口令，请输入密码继续。</div>
+    <div class="field">
+      <input id="pwd" name="password" type="password" placeholder="访问口令" autocomplete="current-password" autofocus />
+    </div>
+    <button class="btn" id="submitBtn" type="submit">进入</button>
+    <div class="msg" id="msg"></div>
+    <div class="hint">连续输错会被临时封禁，稍后再试或联系站点维护者。</div>
+  </form>
+
+  <script>
+    (function () {
+      var form = document.getElementById("loginForm");
+      var pwd = document.getElementById("pwd");
+      var btn = document.getElementById("submitBtn");
+      var msg = document.getElementById("msg");
+      var busy = false;
+
+      function nextTarget() {
+        var next = new URLSearchParams(location.search).get("next") || "/";
+        // 只接受站内路径，避免开放重定向
+        if (next.charAt(0) !== "/" || next.charAt(1) === "/") return "/";
+        return next;
+      }
+
+      function setMsg(text, ok) {
+        msg.textContent = text || "";
+        msg.className = "msg" + (ok ? " ok" : "");
+      }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (busy) return;
+        var value = pwd.value.trim();
+        if (!value) { setMsg("请输入访问口令"); pwd.focus(); return; }
+
+        busy = true;
+        btn.disabled = true;
+        setMsg("");
+
+        fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ password: value }),
+        })
+          .then(function (resp) {
+            return resp.json().then(function (data) { return { resp: resp, data: data }; }).catch(function () {
+              return { resp: resp, data: {} };
+            });
+          })
+          .then(function (r) {
+            if (r.resp.ok && r.data && r.data.ok) {
+              setMsg("验证通过，正在进入…", true);
+              setTimeout(function () { location.replace(nextTarget()); }, 180);
+              return;
+            }
+            busy = false;
+            btn.disabled = false;
+            if (r.resp.status === 429) {
+              var sec = Number(r.data && r.data.retry_after) || 600;
+              var min = Math.max(1, Math.ceil(sec / 60));
+              setMsg("尝试过于频繁，已临时封禁，请 " + min + " 分钟后再试。");
+              return;
+            }
+            var left = r.data && typeof r.data.attempts === "number" ? r.data.attempts : 0;
+            setMsg("口令不正确" + (left ? "（第 " + left + " 次）" : "") + "，请重新输入。");
+            pwd.select();
+          })
+          .catch(function () {
+            busy = false;
+            btn.disabled = false;
+            setMsg("网络异常，请稍后重试。");
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

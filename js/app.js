@@ -9,6 +9,7 @@ import { trackNode, emptyNode, formatTime, setCover, esc } from "./ui.js";
 import { parseLyricText, renderLyrics, syncLyrics, bindLyricSeek } from "./lyrics.js";
 import { songKey } from "./store.js";
 import * as cloud from "./cloud.js";
+import { ensureAuth } from "./auth.js";
 import {
   SOURCE_OPTIONS, QUALITY_OPTIONS, RADAR_PLAYLISTS,
   sourceLabel, qualityLabel, normalizeQuality, normalizeSource,
@@ -863,6 +864,9 @@ function bindEvents() {
 
 /* ============ 启动 ============ */
 function init() {
+  // 服务端已门禁；这里再核对会话，未登录则跳转登录入口
+  ensureAuth();
+
   dom.sourceLabel.textContent = sourceLabel(state.searchSource);
   dom.qualityLabel.textContent = qualityLabel(state.quality);
   dom.volumeSlider.value = Math.round(state.volume * 100);
