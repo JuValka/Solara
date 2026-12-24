@@ -29,7 +29,7 @@
 
   /* 舞台 */
   .stage { gap: 16px; justify-content: flex-start; padding-top: 20px; }
-  .stage__cover-wrap { width: min(236px, 62vw); }
+  .stage__cover-wrap { width: clamp(200px, 28vh, 320px); }
   .stage__meta { gap: 7px; }
   .stage__title { font-size: 20px; max-width: 82vw; }
   .stage__artist { font-size: 13.5px; }
@@ -39,12 +39,12 @@
 
   /* 移动端主页多行歌词预览（点击进入全屏歌词） */
   .stage__home-lyrics {
-    display: block; max-width: 84vw; height: 100px; overflow: hidden; margin: 14px auto 0;
+    display: block; max-width: 84vw; height: clamp(90px, 12vh, 140px); overflow: hidden; margin: 14px auto 0;
     text-align: center; line-height: 20px; color: var(--text-sub); cursor: pointer;
     -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
     mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
   }
-  .stage__home-lyrics div { padding: 0 4px; font-size: 13.5px; text-align: center; white-space: normal; overflow-wrap: break-word; }
+  .stage__home-lyrics div { padding: 0 4px; font-size: clamp(13px, 1.6vh, 15px); text-align: center; white-space: normal; overflow-wrap: break-word; }
   .stage__home-lyrics div.current { color: var(--text); font-weight: 600; }
   .stage__home-lyrics.is-empty { color: var(--text-faint); }
 
@@ -84,7 +84,7 @@
     text-align: center; color: var(--text-faint); font-size: 14px; pointer-events: none;
   }
   .fullstage__lyrics-empty[hidden] { display: none; }
-  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: 16px; color: rgba(235, 240, 245, 0.42); text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word; max-width: 100%; transition: color var(--dur), opacity var(--dur), transform var(--dur); }
+  .fullstage__lyrics-scroll div { padding: 8px 0; font-size: clamp(15px, 2.1vh, 19px); color: rgba(235, 240, 245, 0.42); text-align: center; white-space: normal; overflow-wrap: break-word; word-break: break-word; max-width: 100%; transition: color var(--dur), opacity var(--dur), transform var(--dur); }
   .fullstage__lyrics-scroll div.current { color: #ffffff; font-weight: 700; transform: scale(1.04); }
 
   /* 底部抽屉 */

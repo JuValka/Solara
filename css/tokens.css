@@ -21,11 +21,19 @@
   --r-lg: 24px;
   --r-pill: 999px;
 
-  /* 间距 / 尺寸 */
-  --topbar-h: 60px;
-  --playerbar-h: 84px;
-  --gap: 20px;
-  --rail-w: 340px;
+  /* 间距 / 尺寸（随视口流体缩放） */
+  --topbar-h: clamp(52px, 6.4vh, 68px);
+  --playerbar-h: clamp(68px, 9vh, 88px);
+  --gap: clamp(12px, 1.5vw, 26px);
+  --rail-w: clamp(264px, 22vw, 360px);
+  --cover: clamp(168px, 36vmin, 336px);
+  --lyric-h: clamp(120px, 20vh, 200px);
+
+  /* 字号（随视口流体缩放） */
+  --fs-title: clamp(18px, 2.8vmin, 26px);
+  --fs-lyric: clamp(13px, 1.7vmin, 17px);
+  --fs-full-lyric: clamp(15px, 2.6vmin, 21px);
+  --fs-track: clamp(12.5px, 1.5vmin, 14.5px);
 
   /* 字体 */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI",
