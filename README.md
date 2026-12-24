@@ -1,203 +1,138 @@
 # Solara H5 · 双端自适应音乐播放器
 
-基于现有音乐 API 重新实现的 H5 播放器，PC 与移动端自适应布局，支持音乐搜索、在线试听、下载、收藏、队列管理、歌词同步、音乐雷达（官方榜单）与本地持久化。
+纯前端 H5 播放器 + Cloudflare Pages Functions 边缘代理。桌面三栏舞台、移动端单栏舞台，两端共用一套播放引擎与缓存策略，无需数据库即可使用，可选绑定 D1 / Hyperdrive 做收藏云同步、可选开启密码门禁。
+
+- 部署与运维 → [`docs/deploy.md`](docs/deploy.md)
+- 接口手册 → [`docs/api.md`](docs/api.md)
+- 迭代记录 → [`docs/changelog.md`](docs/changelog.md)
 
 ## 功能
 
-- 🔍 **多音源搜索**：网易云 / 酷我 / JOOX / 哔哩哔哩，分页加载、记忆上次搜索
-- 🎶 **在线播放**：HTML5 Audio，标准 / 高品 / 极高 / 无损四档音质切换，列表循环 / 单曲循环 / 随机播放
-- ❤️ **收藏与队列**：独立收藏夹、播放队列、批量导入搜索结果、列表导入 / 导出 JSON
-- 📝 **动态歌词**：LRC 逐行高亮、自动居中、点击歌词跳转
-- 📡 **音乐雷达**：抓取网易云热歌榜 / 飙升榜 / 新歌榜，去重后随机注入 50 首到队列
-- 📥 **下载**：解析音频直链后唤起下载（MP3 / FLAC）
-- 💾 **本地持久化**：队列、收藏、当前曲目、播放模式、音质、音量、搜索记录默认保存在浏览器 `localStorage`，**不绑定 D1 / Hyperdrive / KV / 远程数据库即可使用**；可选绑定数据库后仅将收藏同步到云端
-- 📱 **双端自适应**：桌面三栏式舞台 + 右侧栏；移动端顶部栏 + 全屏歌词舞台 + 底部抽屉队列
-- 🔒 **锁屏控制**：遵循 MediaSession 标准，同步封面与曲目信息
+**播放**
+- 四音源搜索（网易云 / 酷我 / JOOX / 哔哩哔哩），分页加载，记住上次关键词
+- 四档音质（128 / 192 / 320 / 无损 FLAC），切歌自动带当前进度重取直链
+- 列表循环 / 单曲循环 / 随机，MediaSession 锁屏控制（封面、曲名、上一首/下一首）
+- 切歌瞬间停掉上一首并同时切歌词与封面，直链还在路上时播放键呼吸提示
 
-## 上游音乐接口
+**歌词**
+- LRC 逐行高亮、自动居中、点击歌词 seek
+- 三处歌词位：主页封面歌词（3 行窗口、中间行高亮）、桌面舞台歌词、移动端全屏歌词
+- 移动端全屏歌词：左右各 30% 边带点击退出全屏，中间 40% 保持 seek；当前行白色加粗，其余行淡色
+- 歌词/封面拉取失败有占位"暂无歌词，点击重试"，并在限流后按 3s / 15s / 30s 补拉
 
-### 基本信息
+**列表与交互**
+- 单击歌名/歌手直接播放；点条目空白处仅选中（不播放）；桌面端鼠标悬浮封面显示播放三角
+- 队列与收藏两个页签，支持收藏、下载、移除，搜索结果批量导入，列表导入/导出 JSON
+- 移动端队列为底部上滑抽屉（带滑动动画），桌面端为可收起的右侧栏
+- 桌面快捷键：`Space` 播放/暂停，`←` 上一首，`→` 下一首，`Esc` 关闭全屏歌词
 
-- **提供方**：GD音乐台（`music.gdstudio.xyz`）免费公共音乐 API，感谢其提供曲库与直链服务。
-- **默认基址**：`https://music-api.gdstudio.xyz/api.php`，可用环境变量 `API_BASE_URL` 覆盖（自建接口可替换为自己的域名）。
-- **访问方式**：前端不直连上游，统一经本站代理 `/proxy`（`functions/proxy.ts` / `server/proxy-server.js`）转发；代理只放行下方白名单内的 `types`。
-- **请求方法**：`GET`；公共参数 `types` 标识接口类型。`s`（随机签名）、`nocache` 为前端 / 代理内部参数，不会向上游透传。
-- **上游协议**：Meting 风格接口，以 `types` 作为动作分发，各音源参数与返回结构如下。
+**其它**
+- 音乐雷达：抓取网易云热歌榜 / 飙升榜 / 新歌榜，去重后随机注入 50 首
+- 全部状态落 `localStorage`；可选云同步仅同步收藏
+- 可选密码门禁：运行期变量决定是否开启、入口路径、失败封禁
 
-#### 音源枚举（`source`）
-
-| 值         | 说明       |
-| ---------- | ---------- |
-| `netease`  | 网易云音乐 |
-| `kuwo`     | 酷我音乐   |
-| `joox`     | JOOX 音乐  |
-| `bilibili` | 哔哩哔哩   |
-
-#### 音质码率（`br`）
-
-| 值    | 说明            |
-| ----- | --------------- |
-| `128` | 标准 128 kbps   |
-| `192` | 高品 192 kbps   |
-| `320` | 极高 320 kbps   |
-| `999` | 无损 FLAC       |
-
-#### 音乐雷达榜单 ID（网易云官方榜）
-
-| 榜单   | ID        |
-| ------ | --------- |
-| 热歌榜 | `3778678` |
-| 飙升榜 | `19723756` |
-| 新歌榜 | `3779629` |
-
-### 白名单接口（5 类）
-
-#### 1. `search` — 歌曲搜索
-
-- **入参**：`source`（音源）、`name`（关键词）、`count`（每页条数）、`pages`（页码）。
-- **返回**：歌曲数组；前端规范化后的字段为 `{ id, name, artist, album, pic_id, url_id, lyric_id, source, pic }`。不同音源原始字段名可能不同，`sanitizeSong` 会做别名归一（如 `songId / url_id / mid / bvid / rid` 映射到 `id`）。
-- **示例**：
+## 架构一览
 
 ```
-/proxy?types=search&source=netease&name=褪色&count=20&pages=1
+浏览器 ──┬─ /                → 静态站点（index.html + css/ + js/）
+         ├─ /login(可配)      → login.html（仅开启门禁时提供）
+         ├─ /proxy?types=…   → functions/proxy.ts   上游音乐 API 代理 + 边缘缓存
+         ├─ /proxy?target=…  → functions/proxy.ts   酷我音频流中继（Range 透传）
+         ├─ /api/storage     → functions/api/storage.ts  D1 / Hyperdrive 收藏存储
+         └─ /api/auth/*      → functions/_middleware.ts 会话校验、登录、登出
 ```
 
-#### 2. `playlist` — 官方榜单（音乐雷达）
+前端全部走同源 `/proxy`，代理不可用时 `js/api.js` 自动降级为浏览器直连上游；两者都失败则静默空态。
 
-- **入参**：`id`（榜单 ID）、`limit`（条数）、`offset`（偏移）。
-- **返回**：`{ playlist: { tracks: [ { id, name, ar: [{ name }], al: { name, pic_str, pic } } ] } }`，前端将 `ar` 拼接为艺术家名、`al` 解析为专辑与封面。
-- **示例**：
+## 快速开始（本地）
 
-```
-/proxy?types=playlist&id=3778678&limit=20&offset=0
-```
-
-#### 3. `url` — 音频直链
-
-- **入参**：`id`（歌曲 ID）、`source`（音源）、`br`（音质码率），可选 `nocache=true` 绕过内存缓存。
-- **返回**：`{ url, br, size }`，`url` 为可播放 / 下载的音频直链。
-- **示例**：
-
-```
-/proxy?types=url&id=<歌曲ID>&source=netease&br=320
-```
-
-#### 4. `lyric` — 歌词
-
-- **入参**：`id`（歌词 ID，优先 `lyric_id`，缺省回退歌曲 `id`）、`source`（音源）。
-- **返回**：`{ lyric: LRC 文本 }`，`lyric` 为标准 LRC 字符串，前端按时间轴解析逐行高亮。
-- **示例**：
-
-```
-/proxy?types=lyric&id=<歌词ID>&source=netease
-```
-
-#### 5. `pic` — 专辑封面
-
-- **入参**：`id`（封面 ID，`pic_id`）、`source`（音源）、`size`（尺寸，默认 300）。
-- **返回**：`{ url: 封面地址 }`；若歌曲本身已带 `pic` 完整 http 地址，则直接使用，不再请求本接口。
-- **示例**：
-
-```
-/proxy?types=pic&id=<封面ID>&source=netease&size=300
-```
-
-### 酷我音频流中继
-
-酷我直链存在防盗链，代理额外提供流式中继：`/proxy?target=<kuwo 音频直链>`，会自动补齐 `Referer: https://www.kuwo.cn/` 与浏览器 `User-Agent`，并透传 `Range` 请求支持断点续传。仅放行 `*.kuwo.cn` 主机，其余直链拒绝代理。
-
-### 未知 / 无效接口处理规则
-
-- 代理层与前端均**只转发白名单内的 `types`**；不在白名单内的请求直接返回默认空态（搜索返回 `[]`，其余返回 `{}`），**不转发、不鉴权、不跳转登录页**。
-- 未识别的静态 / 接口路径返回空态或 404 JSON，**不做任何重定向**。
-- 任何网络失败、接口异常、空结果都静默降级到占位 / 空列表，不影响页面其余功能。
-
-> 说明：上游为免费公共音乐接口，存在按 IP 的突发频率限制（偶发 429）。前端已对瞬时 429 / 5xx 做最多 3 次退避重试（1s、1.8s），失败时降级为空态 / 占位，稍后重试即可；本项目代码与本地存储均不依赖任何登录态或云端数据库。
-
-## 可选云端收藏同步（D1 / Hyperdrive）
-
-- 默认（未绑定任何数据库）：全部状态落在浏览器 `localStorage`，无任何云端依赖。
-- 后端按绑定自动探测，二选一即可：
-  - **Cloudflare D1**：绑定名 `DB`，内置 prepared statement，无需额外依赖。
-  - **Hyperdrive（Postgres 连接池）**：绑定名 `HYPERDRIVE`（或环境变量 `DATABASE_URL` 提供连接串），通过 `postgres.js` 访问。驱动的 Cloudflare 入口已随仓库内置到 `functions/vendor/postgres/`，Pages 自动部署无额外构建安装步骤即可打包。
-- 绑定后 `functions/api/storage.ts` 自动建表并把收藏（`favorites`）读写到云端；未绑定 / 接口异常 / 写入失败时前端静默回退本地存储，不影响使用。
-- 仅同步收藏；播放队列、当前曲目、播放偏好等仍以本地为准。
-- 表结构（首次访问自动创建，D1 与 Postgres 同构）：
-
-```sql
-CREATE TABLE IF NOT EXISTS favorites_store (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
-CREATE TABLE IF NOT EXISTS playback_store  (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
-```
-
-- 接口：`GET /api/storage?status=1` 探测绑定（返回后端类型 `d1 | hyperdrive`）；`GET /api/storage?keys=favorites` 读取；`POST /api/storage` 写入（`{ data: { favorites: "<JSON>" } }`）；`DELETE /api/storage` 删除。
-
-## 本地运行
-
-无需安装依赖（Node ≥ 18）：
+需要 Node ≥ 18，无运行依赖：
 
 ```bash
 cd server
-node proxy-server.js
-# 打开 http://localhost:8787
+node proxy-server.js           # 默认 http://localhost:8787
 ```
 
-环境变量：
+环境变量（本地与线上同名）：
 
-- `PORT`：监听端口，默认 `8787`
-- `API_BASE_URL`：上游音乐 API 地址
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8787` | 仅本地服务：监听端口 |
+| `API_BASE_URL` | `https://music-api.gdstudio.xyz/api.php` | 上游音乐 API 基址 |
+| `LOGIN_PASSWORD` | 空 | 设置后必须登录才能进站；留空=公开访问 |
+| `LOGIN_PATH` | `/login` | 登录入口路径（任意单段路径，如 `/gate`） |
+| `LOGIN_SECRET` | — | 可选，Cookie 签名附加密钥 |
 
-## 部署
+本地试门禁：
 
-### Cloudflare Pages
+```powershell
+$env:PORT=8788; $env:LOGIN_PASSWORD='test456'; $env:LOGIN_PATH='/gate'
+node server\proxy-server.js
+```
 
-- 静态资源发布到站点根目录；`functions/proxy.ts` 接管 `/proxy`，`functions/api/storage.ts` 接管可选云端收藏持久化（D1 / Hyperdrive）。
-- Hyperdrive 所需的 `postgres.js` 已内置到 `functions/vendor/postgres/`，无需在 Pages 配置构建命令或安装依赖；D1 与本地存储路径不依赖该包。
-- 根目录 `wrangler.toml` 已声明 `compatibility_flags = ["nodejs_compat"]`，供 postgres.js 解析 Node 内置模块；未绑定数据库时该驱动不会被加载。
-- 可选在站点环境变量中配置 `API_BASE_URL`；可选绑定 D1（`DB`）或 Hyperdrive（`HYPERDRIVE`），不绑定也能正常使用。
-- **不需要绑定数据库 / KV**：未绑定时状态全部落在浏览器本地存储。
+## 部署到 Cloudflare Pages
 
-### 自有服务器 / Docker
+两条路径二选一，细节见 [`docs/deploy.md`](docs/deploy.md)：
 
-使用 `server/proxy-server.js` 启动静态服务与代理，反向代理到 `8787` 端口即可。
+1. **Git 集成**：仓库根目录即产物（`pages_build_output_dir = "."`，构建命令留空），`functions/` 会一起发布。
+2. **命令行**：在仓库根执行 `npx wrangler pages deploy . --project-name solara`。
+
+关键点：`functions/` 必须与静态资源同一次发布，否则 `/proxy` 404、前端会退回直连（可播放但更易被上游限流）。
+
+## 请求与缓存策略
+
+为避免共享公共接口被限流拖垮，前端与边缘各有一层节流：
+
+| 层 | 手段 | 生效范围 |
+| --- | --- | --- |
+| 前端 | 全局并发 2 | 所有 `/proxy` 请求排队放行 |
+| 前端 | 同 key 并发合并（`once`） | 同一首歌/关键词被多处同时请求时只发一次 |
+| 前端 | 分级重试 | 音频直链 4 次退避；歌词/封面/歌单/搜索 2 次 |
+| 前端 | 内存 + TTL 缓存 | 直链 15 分钟、歌单 10 分钟、搜索 5 分钟、封面失败 5 分钟、歌词失败 8 秒 |
+| 前端 | 限流感知 | 命中 429/1015 后按 `retry_after` 全局冷却，冷却期内非关键请求直接空态 |
+| 边缘 | Cache API | 歌词/封面 24h、歌单 15min、搜索 3min、直链 60s |
+
+典型请求量：打开首页 1 条（当前歌歌词）；每切一首歌 2 条（1 直链 + 1 歌词）；同一首歌来回切 0 条。详见 [`docs/api.md`](docs/api.md)。
 
 ## 目录结构
 
 ```
-solara-h5/
-├── index.html              # 主应用入口
-├── manifest.json           # PWA 清单
-├── wrangler.toml           # Pages 配置（compatibility_date / nodejs_compat）
+Solara/
+├── index.html                  # 主应用
+├── login.html                  # 登录页（内联样式，无外部依赖）
+├── manifest.json               # PWA 清单
+├── wrangler.toml               # Pages 配置（pages_build_output_dir / nodejs_compat）
 ├── assets/favicon.svg
 ├── css/
-│   ├── tokens.css          # 设计令牌（色彩 / 圆角 / 间距 / 字体）
-│   ├── base.css            # 重置、通用按钮、滑块、Toast
-│   ├── app.css             # 桌面端布局与组件
-│   └── mobile.css          # 移动端 / 平板 (<1024px) 适配
+│   ├── tokens.css              # 设计令牌
+│   ├── base.css                # 重置、通用按钮、滑块、Toast
+│   ├── app.css                 # 桌面布局与组件
+│   └── mobile.css              # 移动端 / 平板（<1024px）
 ├── js/
-│   ├── config.js           # 音源 / 音质 / 榜单 / 接口白名单
-│   ├── api.js              # 远程 API 层（含内存缓存与降级）
-│   ├── store.js            # localStorage 封装、歌曲规范化与唯一键
-│   ├── state.js            # 全局状态与持久化
-│   ├── cloud.js            # 可选云端收藏同步（D1 / Hyperdrive，未绑定回退本地）
-│   ├── player.js           # 播放引擎、切歌、模式、下载
-│   ├── lyrics.js           # LRC 解析、高亮同步、点击 seek
-│   ├── ui.js               # 列表 / 封面等纯渲染辅助
-│   └── app.js              # 装配、事件绑定、视图切换
-├── server/proxy-server.js  # 零依赖静态服务 + API 代理（白名单）
-├── server/package.json     # 本地 standalone 服务清单（无运行依赖）
-├── functions/proxy.ts      # Cloudflare Pages Function 音乐 API 代理（同逻辑）
-├── functions/api/storage.ts # 可选云端收藏持久化（D1 / Hyperdrive 双适配器）
-└── functions/vendor/postgres/ # 内置 postgres.js Cloudflare 入口（Hyperdrive 使用）
+│   ├── config.js               # 音源 / 音质 / 榜单 / 接口白名单
+│   ├── api.js                  # 远程 API 层（去重、缓存、重试、直连兜底）
+│   ├── auth.js                 # 前端会话兜底
+│   ├── store.js                # localStorage 封装、歌曲规范化、唯一键
+│   ├── state.js                # 全局状态与持久化
+│   ├── cloud.js                # 可选云端收藏同步
+│   ├── player.js               # 播放引擎、切歌、模式、下载
+│   ├── lyrics.js               # LRC 解析、高亮同步、seek
+│   ├── ui.js                   # 列表条目等纯渲染辅助
+│   └── app.js                  # 装配、事件绑定、视图切换
+├── functions/
+│   ├── _middleware.ts          # 门禁中间件（会话 / 登录 / 登出 / 限流）
+│   ├── proxy.ts                # 音乐 API 代理 + 边缘缓存
+│   ├── api/storage.ts          # 收藏持久化（D1 / Hyperdrive 双适配器）
+│   └── vendor/postgres/        # 内置 postgres.js Cloudflare 入口
+└── server/
+    ├── proxy-server.js         # 零依赖本地静态服务 + 同一套代理/门禁逻辑
+    └── package.json
 ```
 
-## 本地存储键（`localStorage`，前缀 `solara.h5.`）
+## 本地存储键
 
-`playlist` 队列、`favorites` 收藏、`currentSong`、`currentIndex`、`playMode`、`quality`、`volume`、`searchSource`、`lastSearch`（最近搜索快照）。
+前缀 `solara.h5.`：`playlist`、`favorites`、`currentSong`、`currentIndex`、`playMode`、`quality`、`volume`、`searchSource`、`lastSearch`。
 
-## 📄 许可证
+## 许可证
 
-本项目采用 **CC BY-NC-SA 4.0**（署名-非商业性使用-相同方式共享）协议：
-
-- 禁止任何商业化行为；
-- 任何衍生项目必须保留本项目地址，并以相同协议开源；
-- 使用、转载或二次开发时须署名原作者与来源。
+**CC BY-NC-SA 4.0**：禁止商业化，衍生项目须保留本项目地址并以相同协议开源，使用/转载/二次开发须署名原作者与来源。上游曲库与直链由 [GD音乐台](https://music.gdstudio.xyz) 提供，请遵守其使用条款。
